@@ -10,7 +10,7 @@ test('功能開關：沒設過照預設；血壓血糖預設關；控制血糖�
   assert.equal(featureOn({ sugarCare: true }, 'glucose'), true);
   assert.equal(featureOn({ sugarCare: true, features: { glucose: false } }, 'glucose'), false);
   assert.equal(featureOn({ features: { sleep: false, bp: true } }, 'bp'), true);
-  assert.deepEqual(featuresOff({ features: { sleep: false } }), ['sleep', 'bp', 'glucose']);
+  assert.deepEqual(featuresOff({ features: { sleep: false } }), ['sleep', 'bp', 'glucose', 'mindful']);   // 正念練習預設也關
 });
 
 test('血壓：上下兩個數字都要合理；上面要比下面大；脈搏可以空著', () => {

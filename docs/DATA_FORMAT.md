@@ -39,6 +39,7 @@
 | IndexedDB | 資料庫 `diet-tracker` v1，store `photos` | key＝飲食記錄的 `id`（第 1 張照片）或 `morePhotos` 裡的 key（第 2、3 張），value＝JPEG 的 data URL |
 | Google 雲端硬碟 | `飲控隨身記/飲控隨身記備份.json` | 同步資料（不含照片） |
 | Google 雲端硬碟 | `飲控隨身記/JJCAT 收件匣`（Google 試算表）、`飲控隨身記/JJCAT 給AI的說明.txt`（Rev. 81 起，開了收件匣才有） | AI 收件匣：App 建的試算表（只有 App 建的 drive.file 才看得到），使用者的 AI 代理人用「試算表」連接器加列，App 匯出 CSV 讀回來；說明檔給代理人讀（欄位、目標、我的食物、叮嚀），一天更新一次。欄位見 `js/inbox.js` 的 `INBOX_HEAD`；App 不改試算表內容 |
+| Google 雲端硬碟 | `飲控隨身記/JJCAT 正念練習`（Rev. 88 起，開了收件匣才有） | 正念飲食練習的收件匣，欄位見 `js/mindful.js` 的 `PRACTICE_HEAD`；記過的列也記在 `inboxDone`（id 前面加 `m:`） |
 | Google 雲端硬碟 | `飲控隨身記/照片/<photoKey>.jpg` | 照片，`appProperties.itemId` = photoKey（第 2、3 張就是 `morePhotos` 裡的 key） |
 
 ## `state` 結構（localStorage `diet_tracker_v2`）
@@ -132,6 +133,7 @@
 | `exercise` | 文字；`exMin` 分鐘 |
 | `steps` | （2026-11-22 起）這天走了幾步（整數，使用者看手機健康 App、手環自己填）。每日 CSV 欄「步數」 |
 | `bp` | （Rev. 59 起）血壓，一天好幾次：`[{ id, t: 'HH:MM', sys, dia, pulse? }]`（整數 mmHg、次／分），整個陣列一起換。每日 CSV 欄「血壓」（`07:30 135/85 脈搏72；…`） |
+| `mindful` | （Rev. 88 起）正念飲食練習（營養師的作業），一天好幾筆：`[{ id, meal, time?, hunger?: 0～10, reason?: 'body'｜'emotion'｜'habit'｜'other', reasonNote?, full?: 0～10, steps: ['pause'｜'focus'｜'senses'｜'slow'｜'check'｜'accept'], note, src? }]`（`src`＝AI 收件匣寫入的代理人名稱），整個陣列一起換（`setDayField`）。功能開關 `mindful`（預設關）。報告列出每次練習和那一餐吃了什麼 |
 | `glucose` | （Rev. 59 起）血糖：`[{ id, t, kind, v }]`，`kind`：`fasting` 空腹／`before` 飯前／`after` 飯後 2 小時／`bedtime` 睡前／`other`；`v` 是 mg/dL 整數。每日 CSV 欄「血糖」 |
 | `adviceDone` | （Rev. 59 起）那天按了「今天做到了」的營養師叮嚀 id 陣列 |
 | `hunger` `mood` | 1–5 |
@@ -222,7 +224,7 @@
 
 ### meta（只存在這台裝置）
 
-- `meta.inbox`（Rev. 81 起）：AI 收件匣 `{ on, id: 試算表檔案 id, guideId: 說明檔 id, guideAt, checkedAt }`。每台各自開關（換裝置要再按一次「開啟收件匣」，會找到原本那一份，不會再建一份）。
+- `meta.inbox`（Rev. 81 起）：AI 收件匣 `{ on, id: 試算表檔案 id, practiceId: 「JJCAT 正念練習」試算表 id（Rev. 88）, guideId: 說明檔 id, guideAt, checkedAt }`。每台各自開關（換裝置要再按一次「開啟收件匣」，會找到原本那一份，不會再建一份）。
 
 `deviceId`、`welcomed`（true＝這台裝置已經選過歡迎畫面的開始方式）、`ai: { key, at }`（使用者自己的 Gemini API Key；**只存在這台裝置，絕不能放進同步檔或備份檔**，有 e2e 測試檢查）、`badgesSeen`（2026-11-22 起，這台裝置已經慶祝過的小成就 id；成就本身從記錄算，不存）、`aiPaste`（2026-11-22 起，true＝開了「用自己的 AI App」：不用 Key，照片和說明交給分享選單、使用者貼回 AI 的回答）、`weeklySeen`（已看過的小芽週報，值是那週週一的日期）、`invite`（Rev. 63 起，公測邀請碼：`{ code, name, at, rev, lastCheck, locked?, reason? }`＝用哪個碼、哪天、哪一版 Rev 加入、上次確認時間，被停用時 `locked`；`{ legacy: true, at, rev }`＝有邀請碼之前就在用的裝置）、`inviteFails`（輸錯次數 `{ n, until }`）、`contribStats`（Rev. 74 起，`{ sent, approved: [被採用那筆的投稿日期], at }`，熱心貢獻者小成就用，向試算表問來的）、`creditName`（投稿時填的暱稱，下次預填）、`contribs`（Rev. 69 起，`{ 我的食物id: 推薦的時間 }`，這台推薦過給外食圖書館的）、`shared`（Rev. 69 起，共用資料庫：`{ files: { 檔案id: { version, id, name, n } }, checkedAt }`，大約每 12 小時向管理者的試算表問一次新版）、`backupSnoozeUntil`（Rev. 60 起，首頁備份提醒按「晚點」到什麼時候，毫秒）、`eatoutRecent`（Rev. 56 起，外食點餐小幫手最近選過的店家，最多 5 家，只存本機）、`fontSize`（`m`/`l`/`xl`）、`mascot`（false＝關閉小芽）、`cat`／`doc`（Rev. 43 起，小貓／營養師有沒有勾；沒設過就跟著 `mascot`）、`docSeen: { date, keys }`（營養師今天已經說過的提醒，一天最多 2 句）、`lastCheer`、`installHintDismissed`、`lastBackup`、`photoVer`（`{ entryId: 本機照片的 photoKey }`）、`cloud: { linked, email, auto, lastSync, lastBackup, knownModified, dirty, needAuth, blockedRev }`（`blockedRev`：Rev. 39 起，雲端資料要求的最低版本比這台新，暫停同步中）。`deviceName`（Rev. 39 起，使用者幫這台取的名字，空的就用「iPhone」「Mac 電腦」等）。`party: { tpl, counts: { 代碼: 數量 }, at, weigh, photos: { 代碼: true }, grams: { 代碼: 公克 } }`（v37 起；Rev. 43 拿掉吃到飽畫面後，開 App 時若還有就問一次：記到開始那天的那一餐，或確認兩次後刪掉。吃到飽速記還沒記下來的數量、秤重模式開關、秤重照（暫存在 IndexedDB `party_<代碼>`）與一顆的重量；按「記下來」後全部刪除）。
 

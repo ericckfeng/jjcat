@@ -10,7 +10,8 @@ export const FEATURES = [
   { key: 'note', label: '📝 心情・排便・備註（想問營養師也寫這）' },
   { key: 'bodycomp', label: '📊 體脂機報告' },
   { key: 'bp', label: '🩺 血壓', off: true },
-  { key: 'glucose', label: '🩸 血糖', off: true }
+  { key: 'glucose', label: '🩸 血糖', off: true },
+  { key: 'mindful', label: '🧘 正念飲食練習（營養師的作業）', off: true }
 ];
 
 // 沒設過：照預設（血壓、血糖預設關；「我在控制血糖」的人血糖預設開）

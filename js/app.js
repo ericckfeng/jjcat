@@ -18,6 +18,7 @@ import { setup as setupBeta, afterInviteGoogle, initInviteGate } from './ui/beta
 import { setup as setupAiInbox } from './ui/ai-inbox.js';
 import { setup as setupMacroPlan, recordPlan } from './ui/macro-plan.js';
 import { setup as setupExFill } from './ui/ex-fill.js';
+import { setup as setupMindful } from './ui/mindful-log.js';
 import { setup as setupLibrary, loadSharedPacks } from './ui/library.js';
 import * as cloud from './cloud.js';
 
@@ -40,6 +41,7 @@ setupLibrary();
 setupAiInbox();
 setupMacroPlan();
 setupExFill();
+setupMindful();
 
 (async function init() {
   await loadState();

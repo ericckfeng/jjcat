@@ -184,6 +184,11 @@ const scrollTo = (page, sel) => page.locator(sel).first().evaluate(el => el.scro
 { const { ctx, page } = await fresh(); await page.click('.mobile-nav-tab[data-tab=report]'); await page.click('#tab-report [data-screen=scr-advice]'); await shot(page, '44-advice'); await ctx.close(); }
 { const { ctx, page } = await fresh(); await page.click('.mobile-nav-tab[data-tab=report]'); await page.click('#tab-report [data-screen=scr-photowall]'); await page.waitForTimeout(500); await shot(page, '45-photowall'); await ctx.close(); }
 { const { ctx, page } = await fresh(); await page.click('.mobile-nav-tab[data-tab=report]'); await page.click('#tab-report [data-screen=scr-exfill]'); await shot(page, '48-exfill'); await ctx.close(); }
+// 正念飲食練習（功能開關打開）
+{ const { ctx, page } = await fresh(); await page.click('#openSettingsBtn'); await page.click('#scr-settings [data-screen=scr-features]'); await page.check('[data-feature-toggle=mindful]');
+  await page.click('#scr-features [data-back]'); await page.click('#scr-settings [data-back]');
+  await page.click('[data-screen=scr-mindful]'); await page.click('[data-mp-hunger="7"]'); await page.click('[data-mp-reason=body]'); await page.click('[data-mp-full="7"]');
+  await shot(page, '49-mindful'); await ctx.close(); }
 { const { ctx, page } = await fresh(); await page.click('.mobile-nav-tab[data-tab=report]'); await page.click('#tab-report [data-screen=scr-weekly]'); await shot(page, '46-weekly'); await ctx.close(); }
 { const { ctx, page } = await fresh(); await page.click('.mobile-nav-tab[data-tab=report]'); await page.click('#tab-report [data-screen=scr-badges]'); await shot(page, '47-badges'); await ctx.close(); }
 

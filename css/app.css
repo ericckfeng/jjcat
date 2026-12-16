@@ -354,3 +354,7 @@ button.mascot-chip { cursor: pointer; }
 .macro-kg { flex-basis: 100%; font-size: .9375rem; color: #78716c; }
 .macro-kg:empty { display: none; }
 .macro-row.is-warn .field[data-macro-pct] { border-color: #f59e0b; background: #fffbeb; }
+
+/* 正念飲食練習：0～10 分一排排大按鈕（6 個一排，特大字也按得到） */
+.mp-scale { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .4rem; }
+.mp-scale .toggle-btn { padding-left: 0; padding-right: 0; font-size: 1.125rem; font-variant-numeric: tabular-nums; }

@@ -4,7 +4,9 @@ import * as cloud from '../cloud.js';
 import { MEAL_META } from '../nutrition.js';
 import { activeAdvice } from '../advice.js';
 import { servingKcal, servingText } from '../myfoods.js';
-import { INBOX_NAME, GUIDE_NAME, inboxCsvHead, parseInbox, inboxEntry, guideText, agentPrompt } from '../inbox.js';
+import { INBOX_NAME, GUIDE_NAME, inboxCsvHead, parseInbox, inboxEntry, guideText, agentPrompt, practiceCsvHead, parsePracticeInbox } from '../inbox.js';
+import { PRACTICE_SHEET, cleanPractice, practiceLine } from '../mindful.js';
+import { getDay, setDayField } from './body-log.js';
 import { $, esc, fmtMD, inferMeal, now, nowTime, openConfirm, persist, persistLocal, showError, showToast, state, todayStr, uid } from './core.js';
 import { closeScreen } from './screens.js';
 import { renderAll } from './today.js';
@@ -31,6 +33,17 @@ function markDone(keys, action) {
   keys.forEach(id => { if (!list.some(x => x.id === id)) list.push({ id, action, updatedAt: at }); });
 }
 
+// 正念飲食練習的試算表（Rev. 88）：開過收件匣的舊用戶，下次檢查時補建；找得到原本那一份就用它
+async function ensurePracticeSheet() {
+  const m = state.meta.inbox;
+  if (m.practiceId) return m.practiceId;
+  const found = await cloud.findInbox(PRACTICE_SHEET);
+  const sheet = found || await cloud.createInbox(PRACTICE_SHEET, practiceCsvHead());
+  m.practiceId = sheet.id;
+  m.guideAt = 0;   // 說明檔多了練習的寫法，馬上更新
+  persistLocal();
+  return m.practiceId;
+}
 // 沒寫時間或餐別：照吃的時間猜餐別
 function guessMeal(time) {
   if (!time) return inferMeal();
@@ -62,7 +75,7 @@ export function renderInboxSettings() {
   $('inboxOnBox').classList.toggle('hidden', !on);
   if (on) {
     const m = inboxMeta();
-    $('inboxInfo').textContent = '已開啟：雲端硬碟「飲控隨身記」資料夾裡的「' + INBOX_NAME + '」試算表和「' + GUIDE_NAME + '」。'
+    $('inboxInfo').textContent = '已開啟：雲端硬碟「飲控隨身記」資料夾裡的「' + INBOX_NAME + '」「' + PRACTICE_SHEET + '」試算表和「' + GUIDE_NAME + '」。'
       + (m.checkedAt ? '上次檢查：' + new Date(m.checkedAt).toLocaleString() + '。' : '');
   }
 }
@@ -75,6 +88,7 @@ async function turnOn() {
     const found = await cloud.findInbox(INBOX_NAME);
     const sheet = found || await cloud.createInbox(INBOX_NAME, inboxCsvHead());
     state.meta.inbox = { ...inboxMeta(), on: true, id: sheet.id };
+    await ensurePracticeSheet();
     persistLocal();
     await writeGuide();
     renderInboxSettings();
@@ -104,7 +118,12 @@ export async function checkInbox({ force = false, report = force } = {}) {
       inboxRows = [];
       if (report) setBox('inboxStatus', 'err', '找不到收件匣（可能被刪掉了）。要用的話再按一次「開啟收件匣」。');
     } else {
-      inboxRows = parseInbox(csv, { done: new Set(inboxDone().map(x => x.id)), today: todayStr(), guessMeal });
+      const done = new Set(inboxDone().map(x => x.id));
+      inboxRows = parseInbox(csv, { done, today: todayStr(), guessMeal });
+      // 正念飲食練習：另一個試算表（被刪掉就重建，下次再讀）
+      const pid = await ensurePracticeSheet();
+      const pcsv = await cloud.readInbox(pid);
+      if (pcsv == null) { m.practiceId = null; persistLocal(); } else inboxRows = inboxRows.concat(parsePracticeInbox(pcsv, { done, today: todayStr(), guessMeal }));
       if (report) setBox('inboxStatus', inboxRows.length ? 'info' : 'ok', inboxRows.length ? '收件匣有 ' + inboxRows.length + ' 筆還沒記，首頁會出現「AI 幫你記了」。' : '收件匣沒有新的。');
       if (!m.guideAt || Date.now() - m.guideAt > GUIDE_EVERY) await writeGuide();
     }
@@ -131,13 +150,14 @@ export function openInbox() {
 }
 export function renderInbox() {
   $('inboxList').innerHTML = inboxRows.length ? inboxRows.map(r => {
-    const sub = [fmtMD(r.date) + ' ' + MEAL_META[r.meal].label + (r.time ? ' ' + r.time : ''), r.grams ? Math.round(r.grams) + ' g' : '', r.by ? '來自 ' + r.by : ''].filter(Boolean).join('・');
+    const practice = r.kind === 'practice';
+    const sub = [fmtMD(r.date) + ' ' + MEAL_META[r.meal].label + (r.time ? ' ' + r.time : ''), practice ? practiceLine(r) : r.grams ? Math.round(r.grams) + ' g' : '', r.by ? '來自 ' + r.by : ''].filter(Boolean).join('・');
     return `<label class="pick-row ${r.problem ? 'opacity-70' : 'cursor-pointer'}">
       <input type="checkbox" data-inbox-key="${esc(r.key)}" class="big-check" ${inboxPicked.has(r.key) ? 'checked' : ''} ${r.problem ? 'disabled' : ''} />
-      <span class="min-w-0 flex-1"><span class="block text-lg font-semibold text-stone-900 break-words">${esc(r.name || '（沒有名稱）')}</span>
-      <span class="block text-base text-stone-500">${esc(sub)}</span>
+      <span class="min-w-0 flex-1"><span class="block text-lg font-semibold text-stone-900 break-words">${practice ? '🧘 正念飲食練習' : esc(r.name || '（沒有名稱）')}</span>
+      <span class="block text-base text-stone-500">${esc(sub)}</span>${practice && r.note ? `<span class="block text-base text-stone-600 break-words">${esc(r.note)}</span>` : ''}
       ${r.problem ? `<span class="block text-base text-rose-700">不能記：${esc(r.problem)}</span>` : ''}</span>
-      <span class="text-lg font-bold text-emerald-700 tabular-nums shrink-0">${r.kcal != null ? r.kcal + ' kcal' : '–'}</span></label>`;
+      ${practice ? '' : `<span class="text-lg font-bold text-emerald-700 tabular-nums shrink-0">${r.kcal != null ? r.kcal + ' kcal' : '–'}</span>`}</label>`;
   }).join('') : '<p class="rounded-2xl bg-emerald-50 text-emerald-900 p-4 text-lg">👍 收件匣沒有新的</p>';
   const n = inboxPicked.size;
   $('inboxSaveBtn').textContent = n ? '記下來（' + n + ' 筆）' : '記下來';
@@ -145,8 +165,16 @@ export function renderInbox() {
   $('inboxSkipBtn').classList.toggle('hidden', inboxRows.length === n);
 }
 function saveInbox() {
-  const picked = inboxRows.filter(r => inboxPicked.has(r.key) && !r.problem);
-  if (!picked.length) return;
+  const all = inboxRows.filter(r => inboxPicked.has(r.key) && !r.problem);
+  if (!all.length) return;
+  // 正念練習：加進那一天的 mindful
+  const practices = all.filter(r => r.kind === 'practice');
+  practices.forEach(r => {
+    const p = cleanPractice({ ...r, id: uid('mp'), src: r.by || 'AI' });
+    const list = Array.isArray(getDay(r.date, false).mindful) ? getDay(r.date, false).mindful : [];
+    setDayField('mindful', [...list, p].sort((a, b) => String(a.time || '').localeCompare(String(b.time || ''))), r.date);
+  });
+  const picked = all.filter(r => r.kind !== 'practice');
   // 同一天同一餐、2 樣以上：標成同一組（和購物車記的一樣）
   const groups = new Map();
   picked.forEach(r => { const g = r.date + '|' + r.meal; groups.set(g, (groups.get(g) || 0) + 1); });
@@ -159,13 +187,13 @@ function saveInbox() {
     if (r.date !== todayStr()) it.backfill = true;
     (state.logs[r.date] || (state.logs[r.date] = [])).push(it);
   });
-  markDone(picked.map(r => r.key), 'logged');
+  markDone(all.map(r => r.key), 'logged');
   persist();
   inboxRows = inboxRows.filter(r => !inboxPicked.has(r.key));
   renderAll();
   renderInboxTile();
   const kcal = picked.reduce((s, r) => s + r.kcal, 0);
-  showToast('已記下 ' + picked.length + ' 筆、' + kcal + ' 大卡' + (inboxRows.length ? '；還有 ' + inboxRows.length + ' 筆沒記' : ''));
+  showToast('已記下' + (picked.length ? ' ' + picked.length + ' 筆、' + kcal + ' 大卡' : '') + (practices.length ? (picked.length ? '，' : ' ') + practices.length + ' 次正念練習' : '') + (inboxRows.length ? '；還有 ' + inboxRows.length + ' 筆沒記' : ''));
   if (!inboxRows.length) closeScreen(); else { openInbox(); }
 }
 function skipRest() {

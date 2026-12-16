@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { openApp, appState, openSettings, closeScreens } from './helpers.mjs';
 
 const HEAD = '編號,時間,日期,餐別,名稱,克數,熱量(kcal),蛋白質(g),碳水(g),脂肪(g),寫入者,狀態';
+const PRACTICE_HEAD = '編號,時間,日期,餐別,餐前飢餓度(0-10),進食原因,餐後飽足度(0-10),做到的步驟,筆記,寫入者,狀態';
 
 // 假的雲端硬碟：記下建了哪些檔案；收件匣的內容由測試決定
 async function mockDrive(page, box) {
@@ -12,7 +13,7 @@ async function mockDrive(page, box) {
     const req = route.request();
     const url = new URL(req.url());
     const json = (o) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(o) });
-    if (url.pathname.endsWith('/export')) return route.fulfill({ contentType: 'text/csv', body: box.csv });
+    if (url.pathname.endsWith('/export')) return route.fulfill({ contentType: 'text/csv', body: url.pathname.includes('/prac1/') ? (box.practice || PRACTICE_HEAD + '\r\n') : box.csv });
     if (url.pathname.endsWith('/about')) return json({ user: { emailAddress: 'me@example.com' } });
     if (req.method() === 'GET' && url.pathname.endsWith('/files')) {
       const q = url.searchParams.get('q') || '';
@@ -22,7 +23,7 @@ async function mockDrive(page, box) {
     }
     if (url.pathname.includes('/upload/') && req.method() === 'POST') {
       const body = req.postData() || '';
-      const id = body.includes('"name":"JJCAT 給AI的說明.txt"') ? 'guide1' : body.includes('"name":"JJCAT 收件匣"') ? 'inbox1' : 'data';
+      const id = body.includes('"name":"JJCAT 給AI的說明.txt"') ? 'guide1' : body.includes('"name":"JJCAT 收件匣"') ? 'inbox1' : body.includes('"name":"JJCAT 正念練習"') ? 'prac1' : 'data';
       box.created.push({ id, body });
       return json({ id, modifiedTime: new Date().toISOString() });
     }
@@ -119,4 +120,29 @@ test('試算表被刪掉：檢查時說明、自動關閉', async ({ page }) => 
   await expect(page.locator('#inboxStatus')).toContainText('找不到收件匣');
   await expect(page.locator('#inboxOnBtn')).toBeVisible();
   expect((await appState(page)).meta.inbox.on).toBe(false);
+});
+
+test('正念飲食練習也收：開啟時多建「JJCAT 正念練習」試算表；AI 寫的練習確認後記進那一天', async ({ page }) => {
+  const box = {};
+  await mockDrive(page, box);
+  await linked(page);
+  await openApp(page);
+  const d = await today(page);
+  await openSettings(page, '#setDataRow');
+  await page.click('#inboxOnBtn');
+  await expect(page.locator('#inboxStatus')).toContainText('收件匣建好了');
+  const prac = box.created.find(c => c.id === 'prac1').body;
+  expect(prac).toContain(PRACTICE_HEAD);
+  expect(box.created.find(c => c.id === 'guide1').body).toContain('JJCAT 正念練習');
+  box.practice = PRACTICE_HEAD + `\r\np1,${d} 12:30,${d},午餐,7,身體餓,7,"1、4",前幾口慢慢咬發現青菜很甜,Claude,new`;
+  await page.click('#inboxCheckBtn');
+  await expect(page.locator('#inboxStatus')).toContainText('收件匣有 1 筆');
+  await closeScreens(page);
+  await page.click('#inboxTile');
+  await expect(page.locator('#inboxList')).toContainText('🧘 正念飲食練習');
+  await expect(page.locator('#inboxList')).toContainText('餐前 7・身體餓・餐後 7（剛好）・做到 2 步');
+  await page.click('#inboxSaveBtn');
+  const st = await appState(page);
+  expect(st.days[d].mindful).toMatchObject([{ meal: 'lunch', hunger: 7, reason: 'body', full: 7, steps: ['pause', 'slow'], note: '前幾口慢慢咬發現青菜很甜', src: 'Claude' }]);
+  expect(st.inboxDone.map(x => x.id)).toEqual(['m:p1']);
 });

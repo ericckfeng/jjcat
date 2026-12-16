@@ -1,5 +1,7 @@
 // 拍照記・待查、待查清單、估份量、吃到飽速記（舊資料）
 // （從 js/app.js 拆出來；app.js 只負責依序啟動）
+import { featureOn } from '../features.js';
+import { mealPracticeHTML } from './mindful-log.js';
 import { MEAL_META, MACRO_KEYS, MACRO_META, EX_KEYS, EX_META, MEAL_KEYS, EST_PARTS } from '../nutrition.js';
 import { mealEntries, sumNutr, copyEntries } from '../meals.js';
 import { customFoodFromForm } from '../myfoods.js';
@@ -320,7 +322,7 @@ export function renderLogs() {
           </div>
         </div></li>`;
     });
-    html += '</ul></div>';
+    html += '</ul>' + (featureOn(state.profile, 'mindful') ? mealPracticeHTML(mealKey) : '') + '</div>';   // 正念飲食練習（功能開關打開才有）
   });
   container.innerHTML = html + copyMealHTML(list);
   hydratePhotos(container);

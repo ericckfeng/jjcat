@@ -7,6 +7,7 @@ import { buildHighlights } from './highlights.js';
 import { adviceStats } from './advice.js';
 import { vitalsSummary, bpText, glucoseText } from './vitals.js';
 import { intakeShare, achieved, targetsOn, plansInRange } from './macros.js';
+import { practiceRows, practiceSummary, summaryText, reasonLabel, fullLabel, STEPS } from './mindful.js';
 // 處方一行：12/16 起 1,600 kcal・P 80 g・C 200 g・F 53 g（20/50/30%）
 const planText = (p, fmt, fmtMD) => fmtMD(p.from) + ' 起 ' + fmt(p.kcal) + ' kcal' + (p.p ? '・P ' + p.p + ' g・C ' + p.c + ' g・F ' + p.f + ' g' : '') + (p.macroPct ? '（' + MACRO_KEYS.map(k => p.macroPct[k]).join('/') + '%）' : '');
 // 配比寫法：P 20%・C 50%・F 30%
@@ -299,6 +300,25 @@ export async function buildReportHTML(ctx, opts) {
   h += '</tr></tbody></table></div>';
   const exEst = exEstText(state.logs, dates);
   if (anyEx && exEst) h += `<p class="sub">＊六大類份數有 ${exEst}（營養標示、自己輸入的沒有份數）。</p>`;
+
+  // 正念飲食練習（營養師的作業）：每次練習一列，旁邊列那一餐吃了什麼，方便對照
+  const prs = practiceRows(days, dates);
+  if (prs.length) {
+    h += '<h2>正念飲食練習（營養師的作業）</h2>';
+    h += `<p>${esc(summaryText(practiceSummary(prs)))}</p>`;
+    h += '<div class="tw"><table><thead><tr><th>日期</th><th>餐別</th><th>餐前<br>飢餓度</th><th>為什麼吃</th><th>餐後<br>飽足度</th><th>做到的步驟</th><th>那一餐吃了</th><th>五感發現與身體感受</th></tr></thead><tbody>';
+    prs.forEach(p => {
+      const eaten = (state.logs[p.date] || []).filter(it => it.meal === p.meal);
+      const eatTxt = eaten.length ? eaten.map(it => it.name).join('、') + '（' + fmt(eaten.reduce((a, it) => a + (it.kcal || 0), 0)) + ' kcal）' : '（沒記）';
+      const steps = (p.steps || []).map(k => STEPS.findIndex(s => s.key === k) + 1).join('・');
+      h += `<tr><td class="l">${dw(p.date)}</td><td class="l">${MEAL_META[p.meal] ? MEAL_META[p.meal].label : ''}${p.time ? ' ' + esc(p.time) : ''}</td>`
+        + `<td>${p.hunger ?? ''}</td><td class="l">${esc(reasonLabel(p.reason) + (p.reasonNote ? '：' + p.reasonNote : ''))}</td>`
+        + `<td class="${p.full != null && p.full >= 9 ? 'over' : ''}">${p.full != null ? p.full + '（' + fullLabel(p.full) + '）' : ''}</td><td>${steps}</td>`
+        + `<td class="l" style="white-space:normal;min-width:10em">${esc(eatTxt)}</td><td class="l" style="white-space:normal;min-width:12em">${esc(p.note || '')}</td></tr>`;
+    });
+    h += '</tbody></table></div>';
+    h += '<p class="sub">步驟：' + STEPS.map((s, i) => (i + 1) + ' ' + s.label).join('、') + '。飽足度 9 分以上（太撐）標紅。</p>';
+  }
   h += '<div class="muted" style="margin-top:4px">紅字＝超過目標 10% 以上；橘字＝蔬菜／水果／乳品低於目標；* ＝當天有暫估待修的記錄（熱量欄）或含補眠（睡眠欄）。昨晚的睡眠記在起床那天（含當天補眠），橘字＝不到 6 小時。營養素與份數只計入有填的記錄。' + (night.days ? '夜間＝晚上 10 點到早上 7 點吃的（不含早餐與事後補記），只記錄供參考。' : '') + '</div>';
 
   // 血壓、血糖（有記才列）
@@ -368,6 +388,10 @@ export async function buildReportHTML(ctx, opts) {
           if (it.srcName) sub.push('資料來源：' + esc(it.srcName));
           h += `<div class="item">${img}<div class="nm">${ns ? '<b title="有鈉、糖的資料">◆</b> ' : ''}${esc(it.name)}${it.pending ? '<span class="tag">暫估待修</span>' : ''}<div class="sub">${sub.join('・')}</div></div><div class="kc">${fmt(it.kcal)}</div></div>`;
         }
+        // 這一餐的正念練習
+        ((dd.mindful && Array.isArray(dd.mindful)) ? dd.mindful : []).filter(p => p.meal === meal).forEach(p => {
+          h += `<div class="sub" style="margin-top:4px">🧘 正念練習：${esc([p.hunger != null ? '餐前飢餓度 ' + p.hunger : '', p.reason ? reasonLabel(p.reason) + (p.reasonNote ? '（' + p.reasonNote + '）' : '') : '', p.full != null ? '餐後飽足度 ' + p.full + '（' + fullLabel(p.full) + '）' : ''].filter(Boolean).join('・'))}${p.note ? '。' + esc(p.note) : ''}</div>`;
+        });
         h += '</div>';
       }
       const chips = [];
@@ -427,6 +451,8 @@ export function buildReportText(ctx, opts) {
   }
   if (plans.length > 1) lines.push('處方有改過（每天對照當天的）：' + plans.map(p => planText(p, fmt, fmtMD)).join('；'));
   if (s.fiberDays) lines.push('膳食纖維平均 ' + fmt(s.avgFiber, 1) + ' g（' + fiberNote(s) + '）');
+  const prs = practiceRows(state.days, dates);
+  if (prs.length) lines.push('正念飲食練習：' + summaryText(practiceSummary(prs)));
   if (s.naDays) lines.push('鈉平均 ' + fmt(s.avgNa) + ' mg（建議不超過 ' + fmt(NA_LIMIT) + '；' + coverNote(s.naDays, s.naShare) + '）');
   if (s.sugarDays) lines.push('糖平均 ' + fmt(s.avgSugar, 1) + ' g（' + coverNote(s.sugarDays, s.sugarShare) + '）');
   if (s.exDays) {

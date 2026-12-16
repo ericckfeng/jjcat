@@ -22,6 +22,7 @@ import { adviceDraft, hasLocalData, renderAdviceDraft, renderAdviceScreen, rende
 import { cloudRun, renderCloud } from './cloud-sync.js';
 import { openInbox, renderInboxSettings } from './ai-inbox.js';
 import { openExfill } from './ex-fill.js';
+import { openMindful, dayPractices } from './mindful-log.js';
 import { renderFeedback, renderLibrary } from './library.js';
 /* ---------------- 全螢幕輸入頁 ---------------- */
 export const screenStack = [];
@@ -56,7 +57,8 @@ export function openScreen(id) {
   if (id === 'scr-library') { setBox('libCheckNote', null, ''); renderLibrary(); }
   if (id === 'scr-data') { renderCloud(); renderBackupInfo(); renderInboxSettings(); setBox('inboxStatus', null, ''); }
   if (id === 'scr-inbox') openInbox();
-  if (id === 'scr-exfill') openExfill();   // 關掉自動同步的人也要看得到雲端區塊
+  if (id === 'scr-exfill') openExfill();
+  if (id === 'scr-mindful') openMindful();   // 關掉自動同步的人也要看得到雲端區塊
   if (id === 'scr-weekly') renderWeekly();
   if (id === 'scr-badges') renderBadges();
   if (id === 'scr-bp') { ['bpSys', 'bpDia', 'bpPulse'].forEach(x => { $(x).value = ''; }); $('bpTime').value = ui.date === todayStr() ? nowTime() : ''; setBox('bpNote', null, ''); renderBp(); }
@@ -95,9 +97,11 @@ export function renderFeatureTiles() {
   document.querySelectorAll('[data-feature]').forEach(el => {
     const on = featureOn(state.profile, el.getAttribute('data-feature'));
     el.classList.toggle('hidden', !on);
-    if (on) any = true;
+    if (on && el.closest('#bodySection')) any = true;   // 「記錄身體」整區：裡面的都關了才收起來（正念練習在「記錄吃的」）
   });
   $('bodySection').classList.toggle('hidden', !any);
+  const mpn = dayPractices().length;
+  $('tileMindful').textContent = mpn ? (ui.date === todayStr() ? '今天' : '這天') + '練習了 ' + mpn + ' 次' : '記餐前飢餓度、為什麼吃、餐後飽足度';
   const d = getDay(ui.date, false);
   const bp = Array.isArray(d.bp) ? d.bp : [];
   const gl = Array.isArray(d.glucose) ? d.glucose : [];

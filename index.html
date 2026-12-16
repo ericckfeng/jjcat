@@ -155,6 +155,7 @@
           <button type="button" data-screen="scr-manual" class="tile"><span class="tile-ic">✏️</span><span class="tile-t">自己輸入</span><span class="tile-s">知道熱量時用</span></button>
           <button type="button" data-screen="scr-photo" class="tile col-span-2 tile-wide"><span class="tile-ic">📷</span><span class="min-w-0"><span class="tile-t block">拍照記</span><span class="tile-s block">AI 算、看營養標示、用手估，或先拍起來之後再查</span></span></button>
           <button type="button" data-food-open="all" class="tile col-span-2 tile-wide"><span class="tile-ic">🔍</span><span class="min-w-0"><span class="tile-t block">查食物・秤克數</span><span class="tile-s block">輸入名稱和克數，算出蛋白質等營養素</span></span></button>
+          <button type="button" data-screen="scr-mindful" data-feature="mindful" class="tile col-span-2 tile-wide hidden"><span class="tile-ic">🧘</span><span class="min-w-0"><span class="tile-t block">正念飲食練習</span><span id="tileMindful" class="tile-s block">記餐前飢餓度、為什麼吃、餐後飽足度</span></span></button>
           <button type="button" id="inboxTile" data-screen="scr-inbox" class="tile col-span-2 tile-wide hidden" style="background:#eff6ff;border-color:#93c5fd"><span class="tile-ic">🤖</span><span class="min-w-0"><span id="inboxTileT" class="tile-t block">AI 幫你記了幾筆</span><span class="tile-s block">看一下對不對，確認了才會記下來</span></span></button>
           <button type="button" id="lookupTile" data-screen="scr-lookup" class="tile col-span-2 tile-wide hidden" style="background:#fffbeb;border-color:#fcd34d"><span class="tile-ic">🔎</span><span class="min-w-0"><span id="lookupTileT" class="tile-t block">還有待查的記錄</span><span class="tile-s block">一筆一筆補，或整份給 AI／營養師填</span></span></button>
         </div>
@@ -651,6 +652,35 @@
       <button type="button" id="exfillRuleBtn" class="btn-secondary w-full mt-2">📐 不用 AI：依營養素換算</button>
       <button type="button" id="exfillApplyBtn" class="hidden btn-primary btn-xl w-full">套用勾選的</button>
     </div>
+  </div>
+
+  <!-- 正念飲食練習（營養師的作業；js/mindful.js、js/ui/mindful-log.js）：每次選一餐，記在 days[日期].mindful -->
+  <div id="scr-mindful" class="screen hidden" role="dialog" aria-label="正念飲食練習">
+    <div class="scr-head"><button type="button" data-back class="scr-back">‹ 返回</button><h2>🧘 正念飲食練習</h2></div>
+    <div class="scr-body">
+      <details id="mpGuide" class="lb-calc">
+        <summary>📖 六步驟（營養師的講義）</summary>
+        <div class="lb-body space-y-2">
+          <ol id="mpGuideList" class="list-decimal pl-6 space-y-2 text-base text-stone-700 leading-relaxed"></ol>
+          <p class="rounded-xl bg-amber-50 text-amber-900 p-2 text-base">💡 每次練習不用六步都做到，可以先從一餐的「前三口」開始。</p>
+        </div>
+      </details>
+      <div><div class="scr-label">哪一餐？</div><div class="meal-picker"></div></div>
+      <div><div class="scr-label">餐前飢餓度（0 無感～10 極餓）</div><div id="mpHunger" class="mp-scale"></div></div>
+      <div>
+        <div class="scr-label">為什麼吃？</div>
+        <div id="mpReason" class="grid grid-cols-2 gap-2"></div>
+        <input id="mpReasonNote" type="text" class="field hidden mt-2" maxlength="40" placeholder="其他：例如應酬、到時間就吃" />
+      </div>
+      <div><div class="scr-label">餐後飽足度（0 未飽～10 過撐，7 分剛好）</div><div id="mpFull" class="mp-scale"></div></div>
+      <div><div class="scr-label">這次做到哪幾步（可以不勾）</div><div id="mpSteps" class="space-y-2"></div></div>
+      <label class="block"><span class="scr-label">五感發現與身體感受</span>
+        <textarea id="mpNote" rows="3" class="field text-lg" placeholder="例如：前幾口慢慢咬，發現青菜很甜，吃到八分飽有停下來。"></textarea>
+      </label>
+      <button type="button" id="mpMicBtn" class="hidden btn-secondary w-full">🎤 按一下開始說話</button>
+      <div id="mpList" class="space-y-2"></div>
+    </div>
+    <div class="scr-foot"><button type="button" id="mpSaveBtn" class="btn-primary btn-xl w-full">記下來</button></div>
   </div>
 
   <!-- AI 收件匣：代理人寫進試算表的，確認了才記下來（js/inbox.js、js/ui/ai-inbox.js） -->

@@ -99,6 +99,7 @@
 | `lookup` | （選填，Rev. 42 起）「拍照記・待查」用手比的大小：`{ ref?, amt?, n?, cat? }`。`ref`＝`fist`／`palm`／`thumb`（拳頭／手掌／大拇指），`amt`＝幾個（0.25～20，例如 1/3 存 0.333），`n`＝數量（沒有＝1），`cat`＝粗估用的類別（`js/lookup.js` 的 `LOOKUP_CATS`）。選了類別和大小時，熱量、營養素、六大類是手掌法粗估的**這一筆全部**的量，`pending` 為 true。回填待查表後 `pending` 變 false、`ex` 清成 null，`lookup` 留著當紀錄 |
 | `customFoodId` | （選填，第 1 步起）從「我的食物」記的：`customFoods` 的 id。我的食物刪掉後記錄照舊（數字是記的當時算好的） |
 | `servings` | （選填，第 1 步起）以份計的我的食物吃了幾份（這時沒有 `grams`） |
+| `exAi` | （選填，Rev. 85 起）`true`＝這筆的六大類份數 `ex` 是 AI 依食物代換表估的（拍營養標示時順便估、或「用 AI 補六大類份數」）；有 `exAi` 但沒有 `ex`＝AI 說沒有份數（例如黑咖啡），不再問。報告註明有幾筆是 AI 估的。`label.ex`＝AI 估的「一份」份數 |
 | `na`、`sugar` | （選填，Rev. 84 起）鈉 mg（整數）、糖 g。查食物、我的食物、資料庫、照營養標示算（標示有填）記的才有，改份量時照比例換算。以前的記錄沒有：報告、合計時從 `foodId`／`customFoodId`／`src`＋`packFoodId` 和 `grams`／`servings` 回頭算（讀的時候算，不改記錄；算出來的熱量和記錄差超過 5% 就不算）。合計時要註明「只算幾 % 的記錄」 |
 | `fiber` | （選填，第 1 步起）膳食纖維 g。只有查食物／我的食物有纖維資料時才有；很多記錄沒有，合計時要註明「有填纖維的 N 筆」 |
 | `comboId` | （選填，第 3 步起）從套餐放進購物車再記的：`combos` 的 id（套餐依最近用的排序）。在購物車改過克數也照樣帶著；套餐刪掉後記錄照舊 |
@@ -160,6 +161,7 @@
 
 - 兩種形狀二選一：知道一份幾克 → `per100g`（新增頁填的「一份」數字 ×100÷克數，取到小數 2 位），記的時候問幾克、預填 `serving.g`；不知道克數 → `perServing`，記的時候問幾份。和 `tfda_foods.json` 同形狀，`foods.js` 的 `nutrientsFor` 直接能用。
 - 沒填的營養素不寫（不是 0）。`na` 單位 mg，其他 g；`fiber`＝膳食纖維。
+- 我的食物的 `exAi: true`（Rev. 85 起）：`exPerServing`／`exPer100g` 是 AI 估的（「用 AI 補六大類份數」）。
 - 清單照規則 5 合併（`id`＋`updatedAt`），刪除用 `tomb['customFoods:<id>']`。匯入備份檔和記錄一樣「只加不刪」，不套用備份檔裡的刪除標記。
 - `aliases`、`category`、`barcode`、`source`、`note` 是之後（條碼、機構資料庫）用的，修改時要原樣保留。
 - `source` 目前會出現的值：`'ai-label'`（AI 讀營養標示後存的）、`'label'`（修改記錄時照標示存的）、`'off'`（掃條碼、數字來自 Open Food Facts）、`'lookup'`（待查回填時存的，以份計，一份＝那一筆吃的量）；手動新增的沒有。

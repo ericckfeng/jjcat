@@ -17,6 +17,7 @@ import { setup as setupCloudSync, SILENT_FAIL, autoSyncOnOpen, cloudRun, renderS
 import { setup as setupBeta, afterInviteGoogle, initInviteGate } from './ui/beta.js';
 import { setup as setupAiInbox } from './ui/ai-inbox.js';
 import { setup as setupMacroPlan, recordPlan } from './ui/macro-plan.js';
+import { setup as setupExFill } from './ui/ex-fill.js';
 import { setup as setupLibrary, loadSharedPacks } from './ui/library.js';
 import * as cloud from './cloud.js';
 
@@ -38,6 +39,7 @@ setupBeta();
 setupLibrary();
 setupAiInbox();
 setupMacroPlan();
+setupExFill();
 
 (async function init() {
   await loadState();

@@ -23,6 +23,10 @@ function coverNote(days, share) {
   const pct = Math.round(share * 100);
   return days + ' 天有資料・只算 ' + pct + '% 的記錄' + (pct < 100 ? '，實際會更多' : '');
 }
+// 期間內六大類份數是 AI 估的記錄有幾筆（exAi）
+function exAiCount(logs, dates) {
+  return dates.reduce((n, d) => n + (logs[d] || []).filter(it => it && it.exAi && it.ex).length, 0);
+}
 function fiberNote(s) {
   const pct = Math.round(s.fiberShare * 100);
   return s.fiberDays + ' 天有資料・只算 ' + pct + '% 的記錄' + (pct < 100 ? '，實際會更多' : '');
@@ -287,6 +291,8 @@ export async function buildReportHTML(ctx, opts) {
   if (cols.sleepQ) h += '<td></td>';
   if (night.days) h += `<td>${fmt(night.kcal)}</td>`;
   h += '</tr></tbody></table></div>';
+  const exAi = exAiCount(state.logs, dates);
+  if (anyEx && exAi) h += `<p class="sub">＊六大類份數有 ${exAi} 筆是 AI 依食物代換表估的（營養標示、自己輸入的沒有份數）。</p>`;
   h += '<div class="muted" style="margin-top:4px">紅字＝超過目標 10% 以上；橘字＝蔬菜／水果／乳品低於目標；* ＝當天有暫估待修的記錄（熱量欄）或含補眠（睡眠欄）。昨晚的睡眠記在起床那天（含當天補眠），橘字＝不到 6 小時。營養素與份數只計入有填的記錄。' + (night.days ? '夜間＝晚上 10 點到早上 7 點吃的（不含早餐與事後補記），只記錄供參考。' : '') + '</div>';
 
   // 血壓、血糖（有記才列）
@@ -409,7 +415,8 @@ export function buildReportText(ctx, opts) {
   if (s.naDays) lines.push('鈉平均 ' + fmt(s.avgNa) + ' mg（建議不超過 ' + fmt(NA_LIMIT) + '；' + coverNote(s.naDays, s.naShare) + '）');
   if (s.sugarDays) lines.push('糖平均 ' + fmt(s.avgSugar, 1) + ' g（' + coverNote(s.sugarDays, s.sugarShare) + '）');
   if (s.exDays) {
-    lines.push('六大類平均份數：' + EX_KEYS.map(k => EX_META[k].short + ' ' + fmt(s.avgEx[k], 1) + (tg.ex && tg.ex[k] ? '/' + fmt(tg.ex[k], 1) : '')).join('、'));
+    const exAi = exAiCount(state.logs, dates);
+    lines.push('六大類平均份數：' + EX_KEYS.map(k => EX_META[k].short + ' ' + fmt(s.avgEx[k], 1) + (tg.ex && tg.ex[k] ? '/' + fmt(tg.ex[k], 1) : '')).join('、') + (exAi ? '（其中 ' + exAi + ' 筆是 AI 估的）' : ''));
   }
   const w = s.weights;
   const wc = weightAvgChange(state.days, dates);

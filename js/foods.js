@@ -304,5 +304,10 @@ export function scaleLabel(label, grams) {
     if (v === '' || v == null || !Number.isFinite(Number(v))) return null;
     return r1(Number(v) * m);
   };
-  return { kcal: Math.round(kcal * m), p: val('p'), c: val('c'), f: val('f'), sugar: val('sugar'), na: val('na') };
+  // 一份的六大類份數（AI 讀標示時估的）也照吃的量換算
+  let ex = null;
+  if (label.ex) {
+    Object.entries(label.ex).forEach(([k, v]) => { const x = r1(Number(v) * m); if (x > 0) { ex = ex || {}; ex[k] = x; } });
+  }
+  return { kcal: Math.round(kcal * m), p: val('p'), c: val('c'), f: val('f'), sugar: val('sugar'), na: val('na'), ex };
 }

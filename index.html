@@ -299,6 +299,7 @@
     <div id="tab-report" class="tab-panel hidden space-y-4">
       <button type="button" data-screen="scr-weekly" class="no-print tile tile-wide w-full"><span class="tile-ic">📅</span><span class="min-w-0 flex-1 text-left"><span class="tile-t block">小芽週報</span><span class="tile-s block">上週做得好的事，和下週可以試的一件事</span></span></button>
       <button type="button" data-screen="scr-advice" class="no-print tile tile-wide w-full"><span class="tile-ic">👩‍⚕️</span><span class="min-w-0 flex-1 text-left"><span class="tile-t block">營養師的叮嚀</span><span id="adviceTileSub" class="tile-s block">把營養師在 LINE、門診說的話存進來，每天提醒</span></span></button>
+      <button type="button" data-screen="scr-exfill" class="no-print tile tile-wide w-full"><span class="tile-ic">🤖</span><span class="min-w-0 flex-1 text-left"><span class="tile-t block">用 AI 補六大類份數</span><span id="exfillTileSub" class="tile-s block">營養標示、自己輸入的沒有份數，讓 AI 依代換表估</span></span></button>
       <button type="button" data-screen="scr-photowall" class="no-print tile tile-wide w-full"><span class="tile-ic">📸</span><span class="min-w-0 flex-1 text-left"><span class="tile-t block">餐點照片牆</span><span class="tile-s block">一週吃了什麼，用照片看</span></span></button>
       <button type="button" data-screen="scr-badges" class="no-print tile tile-wide w-full"><span class="tile-ic">🏅</span><span class="min-w-0 flex-1 text-left"><span class="tile-t block">我的小成就</span><span id="badgeTileSub" class="tile-s block">連續記錄、喝水、量體重…</span></span></button>
       <section class="no-print bg-white rounded-2xl border border-stone-200 p-4 sm:p-5 space-y-3">
@@ -622,6 +623,33 @@
       <p id="snapNote" class="text-base text-stone-600 leading-relaxed"></p>
     </div>
     <div class="scr-foot"><button type="button" id="photoQuickSave" class="btn-primary btn-xl w-full">存起來</button></div>
+  </div>
+
+  <!-- 用 AI 補六大類份數（js/exfill.js、js/ui/ex-fill.js）：列出沒份數的 → AI 估 → 看過、勾選才套用 -->
+  <div id="scr-exfill" class="screen hidden" role="dialog" aria-label="用 AI 補六大類份數">
+    <div class="scr-head"><button type="button" data-back class="scr-back">‹ 返回</button><h2>🤖 用 AI 補六大類份數</h2></div>
+    <div class="scr-body">
+      <p class="text-base text-stone-600 leading-relaxed">營養標示、自己輸入的常常沒有六大類份數，營養師的報告就看不到。讓 AI 依國健署「食物代換表」估，你看過、勾選才會寫進去（會標「AI 估」）。</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" data-exfill-src="log" class="toggle-btn">最近 30 天的記錄</button>
+        <button type="button" data-exfill-src="mine" class="toggle-btn">我的食物</button>
+      </div>
+      <div id="exfillList" class="space-y-2"></div>
+      <div id="exfillPaste" class="hidden rounded-2xl bg-white border border-stone-200 p-3 space-y-3">
+        <ol class="list-decimal pl-6 space-y-1 text-base text-stone-700 leading-relaxed">
+          <li>在 AI App（ChatGPT、Gemini、Claude…）<b>長按輸入框 →「貼上」</b>（清單和說明已經複製好了），送出。</li>
+          <li>AI 回答後，<b>長按回答 →「複製」</b>。</li>
+          <li>回到這裡，貼在下面，按「讀入」。</li>
+        </ol>
+        <textarea id="exfillPasteText" rows="4" class="field text-base" placeholder="把 AI 的回答貼在這裡"></textarea>
+        <button type="button" id="exfillReadBtn" class="btn-primary w-full">讀入 AI 的回答</button>
+      </div>
+      <p id="exfillNote" class="hidden rounded-2xl whitespace-pre-line break-words p-3 text-base leading-relaxed"></p>
+    </div>
+    <div class="scr-foot">
+      <button type="button" id="exfillGoBtn" class="btn-primary btn-xl w-full">請 AI 估</button>
+      <button type="button" id="exfillApplyBtn" class="hidden btn-primary btn-xl w-full">套用勾選的</button>
+    </div>
   </div>
 
   <!-- AI 收件匣：代理人寫進試算表的，確認了才記下來（js/inbox.js、js/ui/ai-inbox.js） -->

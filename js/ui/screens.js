@@ -21,6 +21,7 @@ import { calcDraft, checkLatest, fillTargetFields, initCalc, renderAbout, render
 import { adviceDraft, hasLocalData, renderAdviceDraft, renderAdviceScreen, renderBackupInfo, setAdviceDraft } from './report-page.js';
 import { cloudRun, renderCloud } from './cloud-sync.js';
 import { openInbox, renderInboxSettings } from './ai-inbox.js';
+import { openExfill } from './ex-fill.js';
 import { renderFeedback, renderLibrary } from './library.js';
 /* ---------------- 全螢幕輸入頁 ---------------- */
 export const screenStack = [];
@@ -54,7 +55,8 @@ export function openScreen(id) {
   if (id === 'scr-feedback') renderFeedback();
   if (id === 'scr-library') { setBox('libCheckNote', null, ''); renderLibrary(); }
   if (id === 'scr-data') { renderCloud(); renderBackupInfo(); renderInboxSettings(); setBox('inboxStatus', null, ''); }
-  if (id === 'scr-inbox') openInbox();   // 關掉自動同步的人也要看得到雲端區塊
+  if (id === 'scr-inbox') openInbox();
+  if (id === 'scr-exfill') openExfill();   // 關掉自動同步的人也要看得到雲端區塊
   if (id === 'scr-weekly') renderWeekly();
   if (id === 'scr-badges') renderBadges();
   if (id === 'scr-bp') { ['bpSys', 'bpDia', 'bpPulse'].forEach(x => { $(x).value = ''; }); $('bpTime').value = ui.date === todayStr() ? nowTime() : ''; setBox('bpNote', null, ''); renderBp(); }

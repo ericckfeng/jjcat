@@ -198,14 +198,14 @@ export function applyLabelResult(prefix, lb) {
     const per = lb.servingG ? '每份 ' + lb.servingG + ' 公克' + (lb.servings ? '、這包有 ' + lb.servings + ' 份' : '') + '。' : '';
     const kj = lb.kj ? '（標示是 ' + lb.kj + ' 千焦耳，已換成大卡）' : '';
     if (lb.servingG) {
-      fillLabelCalc(prefix, { label: { g: lb.servingG, kcal: lb.kcal, p: lb.p, c: lb.c, f: lb.f, sugar: lb.sugar, na: lb.na } });
+      fillLabelCalc(prefix, { label: { g: lb.servingG, kcal: lb.kcal, p: lb.p, c: lb.c, f: lb.f, sugar: lb.sugar, na: lb.na, ex: lb.ex } });
       if (!$(prefix + '-lb-eat').value) $(prefix + '-lb-eat').value = lb.servingG;
       applyLabelCalc(prefix);
       setBox(note, 'info', 'AI 讀到：' + per + '每份 ' + lb.kcal + ' 大卡' + kj + '。請對照包裝確認；吃的不是 1 份就改「我吃了幾克」。');
     } else {
       // 標示沒寫每份幾克：直接填一份的數字
       $(KCAL_FIELD[prefix]).value = lb.kcal;
-      writeNutrFields(prefix, { p: lb.p, c: lb.c, f: lb.f, ex: null });
+      writeNutrFields(prefix, { p: lb.p, c: lb.c, f: lb.f, ex: lb.ex });
       if (prefix === 'add') { $('addMore').open = true; $('addNutrDetails').open = true; }
       setBox(note, 'info', 'AI 讀到：每份 ' + lb.kcal + ' 大卡' + kj + '，已填好（標示沒寫每份幾克）。請對照包裝確認。');
     }

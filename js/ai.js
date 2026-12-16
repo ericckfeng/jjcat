@@ -11,6 +11,7 @@
 import { kjToKcal } from './foods.js';
 import { parsePastedTable } from './packs.js';
 import { readNumber } from './numtext.js';
+import { normalizeEx, EX_COLS } from './exfill.js';
 
 export const AI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/';
 export const AI_MODELS = ['gemini-flash-latest', 'gemini-3.5-flash-lite'];
@@ -51,7 +52,8 @@ export const LABEL_SCHEMA = {
     serving_g: { type: 'NUMBER' },
     servings_per_package: { type: 'NUMBER' },
     kcal: { type: 'NUMBER' }, kj: { type: 'NUMBER' }, protein: { type: 'NUMBER' }, fat: { type: 'NUMBER' }, carbs: { type: 'NUMBER' },
-    sugar: { type: 'NUMBER' }, sodium_mg: { type: 'NUMBER' }
+    sugar: { type: 'NUMBER' }, sodium_mg: { type: 'NUMBER' },
+    exchanges: { type: 'OBJECT', properties: { grain: { type: 'NUMBER' }, protein: { type: 'NUMBER' }, vegetable: { type: 'NUMBER' }, fruit: { type: 'NUMBER' }, dairy: { type: 'NUMBER' }, oil: { type: 'NUMBER' } } }
   },
   required: ['found']
 };
@@ -71,6 +73,7 @@ export const LABEL_PROMPT = [
   '如果標示只有「每 100 公克（毫升）」，serving_g 填 100，數值照每 100 公克填。',
   'name 填產品名稱（看不到就留空）。kcal 是熱量（大卡、kcal）。標示上有千焦耳（kJ）的，照原數字填在 kj，不要自己換算；只有千焦耳、沒有大卡時 kcal 留空。',
   'protein 蛋白質、fat 脂肪、carbs 碳水化合物、sugar 糖（公克），sodium_mg 鈉（毫克）。',
+  'exchanges：依產品是什麼、和上面一份的營養素，照台灣國民健康署「食物代換表」估「一份」的六大類份數（全穀雜糧 grain、豆魚蛋肉 protein、蔬菜 vegetable、水果 fruit、乳品 dairy、油脂與堅果種子 oil），可以有小數，沒有的填 0。這是估的，標示上沒有。',
   '照片裡找不到營養標示，found 回傳 false。'
 ].join('\n');
 
@@ -222,7 +225,8 @@ export function normalizeLabel(obj) {
     name: String(obj.name || '').trim().slice(0, 40),
     servingG: m(obj.serving_g), servings: m(obj.servings_per_package),
     kcal: Math.round(kcal), kj: kj == null ? null : Math.round(kj), p: m(obj.protein), c: m(obj.carbs), f: m(obj.fat), sugar: m(obj.sugar),
-    na: numOr(obj.sodium_mg) == null ? null : Math.round(obj.sodium_mg)
+    na: numOr(obj.sodium_mg) == null ? null : Math.round(obj.sodium_mg),
+    ex: normalizeEx(obj.exchanges)   // 一份的六大類份數（AI 估的，標示上沒有）
   };
 }
 
@@ -283,12 +287,13 @@ export function mealPastePrompt(text) {
     text ? '我的描述：' + text : ''
   ].filter(Boolean).join('\n');
 }
-export const LABEL_PASTE_HEAD = ['名稱', '每份克數', '本包裝份數', '熱量(kcal)', '千焦耳(kJ)', '蛋白質(g)', '脂肪(g)', '碳水(g)', '糖(g)', '鈉(mg)'];
+export const LABEL_PASTE_HEAD = ['名稱', '每份克數', '本包裝份數', '熱量(kcal)', '千焦耳(kJ)', '蛋白質(g)', '脂肪(g)', '碳水(g)', '糖(g)', '鈉(mg)', ...EX_COLS.map(([, t]) => t + '(份)')];
 export const LABEL_PASTE_PROMPT = [
   '這是台灣食品包裝上的「營養標示」照片。請讀出每一份的數值。',
   '請只回一個 CSV 表格，放在 ```csv 程式碼區塊裡，不要其他說明。第一列是欄位名稱，固定是：',
   LABEL_PASTE_HEAD.join(','),
   '第二列是數值，只寫數字、不加單位。標示只有「每 100 公克（毫升）」的，每份克數填 100、數值照每 100 公克填。標示上只有千焦耳的，填在千焦耳、熱量留空，不要自己換算。名稱是產品名稱，看不到就留空。',
+  '最後六欄是六大類份數：依產品是什麼和一份的營養素，照台灣國民健康署「食物代換表」估「一份」的份數（標示上沒有，是估的），可以有小數，沒有的填 0。',
   '照片裡找不到營養標示的話，回答「找不到營養標示」。'
 ].join('\n');
 
@@ -354,7 +359,8 @@ export function labelFromPaste(text) {
   return normalizeLabel({
     name: at(col(['名稱', '品名', '產品'])), serving_g: num(at(col(['每份克數', '每一份量', '每份', '克數']))), servings_per_package: num(at(col(['包裝份數', '本包裝']))),
     kcal: num(at(col(['熱量', '大卡'], /千焦/))), kj: num(at(col(['千焦', 'kJ', 'kj']))), protein: num(at(col(['蛋白質']))), fat: num(at(col(['脂肪'], /飽和|反式/))),
-    carbs: num(at(col(['碳水', '醣類']))), sugar: num(at(col(['糖'], /醣/))), sodium_mg: num(at(col(['鈉'])))
+    carbs: num(at(col(['碳水', '醣類']))), sugar: num(at(col(['糖'], /醣/))), sodium_mg: num(at(col(['鈉']))),
+    exchanges: { grain: at(col(['全穀'])), protein: at(col(['豆魚蛋肉'])), vegetable: at(col(['蔬菜'])), fruit: at(col(['水果'])), dairy: at(col(['乳品'])), oil: at(col(['油脂與堅果', '油脂(份'])) }
   });
 }
 

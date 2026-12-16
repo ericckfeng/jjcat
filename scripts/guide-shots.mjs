@@ -183,6 +183,7 @@ const scrollTo = (page, sel) => page.locator(sel).first().evaluate(el => el.scro
   await scrollTo(page, '#reportArea'); await shot(page, '43-report'); await ctx.close(); }
 { const { ctx, page } = await fresh(); await page.click('.mobile-nav-tab[data-tab=report]'); await page.click('#tab-report [data-screen=scr-advice]'); await shot(page, '44-advice'); await ctx.close(); }
 { const { ctx, page } = await fresh(); await page.click('.mobile-nav-tab[data-tab=report]'); await page.click('#tab-report [data-screen=scr-photowall]'); await page.waitForTimeout(500); await shot(page, '45-photowall'); await ctx.close(); }
+{ const { ctx, page } = await fresh(); await page.click('.mobile-nav-tab[data-tab=report]'); await page.click('#tab-report [data-screen=scr-exfill]'); await shot(page, '48-exfill'); await ctx.close(); }
 { const { ctx, page } = await fresh(); await page.click('.mobile-nav-tab[data-tab=report]'); await page.click('#tab-report [data-screen=scr-weekly]'); await shot(page, '46-weekly'); await ctx.close(); }
 { const { ctx, page } = await fresh(); await page.click('.mobile-nav-tab[data-tab=report]'); await page.click('#tab-report [data-screen=scr-badges]'); await shot(page, '47-badges'); await ctx.close(); }
 

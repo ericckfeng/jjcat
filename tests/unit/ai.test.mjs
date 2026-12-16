@@ -89,7 +89,7 @@ test('AI 品項變成「食物」：改克數時營養素和六大類等比例�
 
 test('整理營養標示', () => {
   assert.deepEqual(normalizeLabel({ found: true, name: '高纖蘇打餅', serving_g: 30, servings_per_package: 6, kcal: 132.4, protein: 2.7, fat: 4.8, carbs: 19.6, sugar: 1.2, sodium_mg: 150.6 }),
-    { name: '高纖蘇打餅', servingG: 30, servings: 6, kcal: 132, kj: null, p: 2.7, c: 19.6, f: 4.8, sugar: 1.2, na: 151 });
+    { name: '高纖蘇打餅', servingG: 30, servings: 6, kcal: 132, kj: null, p: 2.7, c: 19.6, f: 4.8, sugar: 1.2, na: 151, ex: null });
   assert.equal(normalizeLabel({ found: false }), null);
   assert.equal(normalizeLabel({ found: true }), null, '沒有熱量不算');
 });
@@ -165,7 +165,7 @@ test('用自己的 AI App：提示詞要表格；貼回的回答（```csv、Mark
 
   assert.match(LABEL_PASTE_PROMPT, /名稱,每份克數,本包裝份數,熱量\(kcal\)/);
   assert.deepEqual(labelFromPaste('```csv\n名稱,每份克數,本包裝份數,熱量(kcal),千焦耳(kJ),蛋白質(g),脂肪(g),碳水(g),糖(g),鈉(mg)\n燕麥片,30,10,115,,3.5,2,20,1,45\n```'),
-    { name: '燕麥片', servingG: 30, servings: 10, kcal: 115, kj: null, p: 3.5, c: 20, f: 2, sugar: 1, na: 45 });
+    { name: '燕麥片', servingG: 30, servings: 10, kcal: 115, kj: null, p: 3.5, c: 20, f: 2, sugar: 1, na: 45, ex: null });
   // 一行一行的寫法；只有千焦耳 → 換成大卡
   const lb = labelFromPaste('名稱：某餅乾\n每份克數：25 公克\n熱量：\n千焦耳：502\n蛋白質：1.5 公克');
   assert.equal(lb.kcal, 120);
@@ -199,4 +199,13 @@ test('一週回顧：給 AI 的說明包含回答方式、不要改目標、摘�
   assert.match(t, /不超過 300 字/);
   assert.ok(t.includes('【飲食記錄摘要】小明 11/16～11/22'));
   assert.ok(t.endsWith('11/16（一） 午餐 便當 750｜共 750 kcal'));
+});
+
+test('營養標示：AI 順便估一份的六大類份數（Gemini 和貼回答都可以）', async () => {
+  const { normalizeLabel, labelFromPaste, LABEL_PASTE_HEAD, LABEL_PROMPT } = await import('../../js/ai.js');
+  assert.match(LABEL_PROMPT, /食物代換表/);
+  assert.deepEqual(normalizeLabel({ found: true, kcal: 120, serving_g: 30, exchanges: { grain: 1.5, oil: 0.5, protein: 0 } }).ex, { grain: 1.5, oil: 0.5 });
+  const lb = labelFromPaste('```csv\n' + LABEL_PASTE_HEAD.join(',') + '\n蘇打餅,30,6,132,,2.7,4.8,19.6,1.2,151,1.5,0,0,0,0,1\n```');
+  assert.deepEqual(lb.ex, { grain: 1.5, oil: 1 });
+  assert.equal(lb.f, 4.8);   // 「油脂與堅果種子(份)」不會被當成脂肪
 });

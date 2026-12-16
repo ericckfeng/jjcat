@@ -6,7 +6,9 @@ import { nightSummary } from './meals.js';
 import { buildHighlights } from './highlights.js';
 import { adviceStats } from './advice.js';
 import { vitalsSummary, bpText, glucoseText } from './vitals.js';
-import { intakeShare, achieved } from './macros.js';
+import { intakeShare, achieved, targetsOn, plansInRange } from './macros.js';
+// 處方一行：12/16 起 1,600 kcal・P 80 g・C 200 g・F 53 g（20/50/30%）
+const planText = (p, fmt, fmtMD) => fmtMD(p.from) + ' 起 ' + fmt(p.kcal) + ' kcal' + (p.p ? '・P ' + p.p + ' g・C ' + p.c + ' g・F ' + p.f + ' g' : '') + (p.macroPct ? '（' + MACRO_KEYS.map(k => p.macroPct[k]).join('/') + '%）' : '');
 // 配比寫法：P 20%・C 50%・F 30%
 const shareText = (s) => (s ? MACRO_KEYS.map(k => MACRO_META[k].short + ' ' + s[k] + '%').join('・') : '');
 const goalShare = (tg) => (MACRO_KEYS.every(k => tg[k] > 0) ? intakeShare(tg) : null);
@@ -133,7 +135,10 @@ export async function buildReportHTML(ctx, opts) {
   const height = state.profile.height;
   const dates = datesBetween(opts.from, opts.to);
   const s = rangeStats(dates);
-  const tg = state.targets;
+  // 目標：期間最後一天有效的處方（處方從改的那天開始算）；每天的比對用那一天的處方
+  const tg = targetsOn(state.targets, state.targetPlans, opts.to);
+  const tgOn = (d) => targetsOn(state.targets, state.targetPlans, d);
+  const plans = plansInRange(state.targetPlans, opts.from, opts.to);
   const days = state.days;
   const dw = (d) => fmtMD(d) + '（' + WEEK[parseDate(d).getDay()] + '）';
   const has = (field) => dates.some(d => days[d] && days[d][field] != null && days[d][field] !== '');
@@ -193,6 +198,9 @@ export async function buildReportHTML(ctx, opts) {
   }
 
   // 每日總表
+  if (plans.length) {
+    h += '<h2>處方' + (plans.length > 1 ? '（期間內改過，每天對照當天的處方）' : '') + '</h2><ul class="qs">' + plans.map(p => '<li>' + esc(planText(p, fmt, fmtMD)) + '</li>').join('') + '</ul>';
+  }
   h += '<h2>每日總表</h2><div class="tw"><table><thead><tr><th>日期</th><th>熱量</th>';
   if (anyMacro) MACRO_KEYS.forEach(k => { h += `<th>${MACRO_META[k].label}</th>`; });
   if (anyMacro) h += '<th>配比%<br>P/C/F</th>';
@@ -209,7 +217,7 @@ export async function buildReportHTML(ctx, opts) {
   if (night.days) h += '<th>夜間(kcal)</th>';
   h += '</tr></thead><tbody>';
   // 目標列
-  h += `<tr class="tgt"><td class="l">目標</td><td>${fmt(tg.kcal)}</td>`;
+  h += `<tr class="tgt"><td class="l">目標${plans.length > 1 ? '（' + fmtMD(plans[plans.length - 1].from) + ' 起）' : ''}</td><td>${fmt(tg.kcal)}</td>`;
   if (anyMacro) MACRO_KEYS.forEach(k => { h += `<td>${tg[k] ? fmt(tg[k], 1) : ''}</td>`; });
   if (anyMacro) { const gs = goalShare(tg); h += `<td>${gs ? MACRO_KEYS.map(k => gs[k]).join('/') : ''}</td>`; }
   if (anyEx) EX_KEYS.forEach(k => { h += `<td>${tg.ex && tg.ex[k] ? fmt(tg.ex[k], 1) : ''}</td>`; });
@@ -228,10 +236,11 @@ export async function buildReportHTML(ctx, opts) {
     const dd = days[d] || {};
     const empty = !t.count;
     h += `<tr class="${empty ? 'empty' : ''}"><td class="l">${dw(d)}</td>`;
-    h += `<td class="${!empty && t.kcal > tg.kcal ? 'over' : ''}">${empty ? '–' : fmt(t.kcal)}${t.pending ? '*' : ''}</td>`;
-    if (anyMacro) MACRO_KEYS.forEach(k => { h += `<td class="${cmpClass(t.macroItems ? t[k] : null, tg[k], false)}">${t.macroItems ? fmt(t[k], 1) : ''}</td>`; });
+    const tgd = tgOn(d);
+    h += `<td class="${!empty && t.kcal > tgd.kcal ? 'over' : ''}">${empty ? '–' : fmt(t.kcal)}${t.pending ? '*' : ''}</td>`;
+    if (anyMacro) MACRO_KEYS.forEach(k => { h += `<td class="${cmpClass(t.macroItems ? t[k] : null, tgd[k], false)}">${t.macroItems ? fmt(t[k], 1) : ''}</td>`; });
     if (anyMacro) { const sh = t.macroItems ? intakeShare(t) : null; h += `<td>${sh ? MACRO_KEYS.map(k => sh[k]).join('/') : ''}</td>`; }
-    if (anyEx) EX_KEYS.forEach(k => { h += `<td class="${cmpClass(t.exItems ? t.ex[k] : null, tg.ex && tg.ex[k], k === 'veg' || k === 'fruit' || k === 'dairy')}">${t.exItems ? fmt(t.ex[k], 1) : ''}</td>`; });
+    if (anyEx) EX_KEYS.forEach(k => { h += `<td class="${cmpClass(t.exItems ? t.ex[k] : null, tgd.ex && tgd.ex[k], k === 'veg' || k === 'fruit' || k === 'dairy')}">${t.exItems ? fmt(t.ex[k], 1) : ''}</td>`; });
     if (cols.weight) h += `<td>${dd.weight ?? ''}</td>`;
     if (cols.bmi) { const b = calcBmi(dd.weight, height); h += `<td class="${b != null && (b >= 24 || b < 18.5) ? 'under' : ''}">${b ?? ''}</td>`; }
     if (cols.waist) h += `<td>${dd.waist ?? ''}</td>`;
@@ -360,7 +369,8 @@ export function buildReportText(ctx, opts) {
   const { state, rangeStats, datesBetween, fmt, r1, fmtMD, calcBmi, num } = ctx;
   const dates = datesBetween(opts.from, opts.to);
   const s = rangeStats(dates);
-  const tg = state.targets;
+  const tg = targetsOn(state.targets, state.targetPlans, opts.to);
+  const plans = plansInRange(state.targetPlans, opts.from, opts.to);
   const lines = [];
   lines.push('【飲食記錄摘要】' + (state.profile.name ? state.profile.name + ' ' : '') + fmtMD(opts.from) + '～' + fmtMD(opts.to) + '（' + dates.length + ' 天）');
   const hl = highlightsFor(ctx, dates);
@@ -375,6 +385,7 @@ export function buildReportText(ctx, opts) {
     const gs = goalShare(tg);
     lines.push('熱量配比：實際 ' + shareText(intakeShare(s.avgMacro)) + (gs ? '｜目標 ' + shareText(gs) : ''));
   }
+  if (plans.length > 1) lines.push('處方有改過（每天對照當天的）：' + plans.map(p => planText(p, fmt, fmtMD)).join('；'));
   if (s.fiberDays) lines.push('膳食纖維平均 ' + fmt(s.avgFiber, 1) + ' g（' + fiberNote(s) + '）');
   if (s.exDays) {
     lines.push('六大類平均份數：' + EX_KEYS.map(k => EX_META[k].short + ' ' + fmt(s.avgEx[k], 1) + (tg.ex && tg.ex[k] ? '/' + fmt(tg.ex[k], 1) : '')).join('、'));

@@ -16,7 +16,7 @@ import { setup as setupReportPage, buildPayload, lastReport } from './ui/report-
 import { setup as setupCloudSync, SILENT_FAIL, autoSyncOnOpen, cloudRun, renderSyncChip, renewOrMarkNeedAuth, setCloudStatus } from './ui/cloud-sync.js';
 import { setup as setupBeta, afterInviteGoogle, initInviteGate } from './ui/beta.js';
 import { setup as setupAiInbox } from './ui/ai-inbox.js';
-import { setup as setupMacroPlan } from './ui/macro-plan.js';
+import { setup as setupMacroPlan, recordPlan } from './ui/macro-plan.js';
 import { setup as setupLibrary, loadSharedPacks } from './ui/library.js';
 import * as cloud from './cloud.js';
 
@@ -44,6 +44,7 @@ setupMacroPlan();
   await loadSharedPacks();
   if (!state.meta.deviceId) { state.meta.deviceId = uid('dev'); persistLocal(); }
   applyFontSize();
+  recordPlan();   // 處方從今天開始記（已經記過、目標沒變就不動）
   renderAll();
   switchTab('log');
   initInviteGate();

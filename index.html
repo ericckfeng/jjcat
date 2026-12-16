@@ -931,6 +931,10 @@
       <!-- 三大營養素配比（js/macros.js、js/ui/macro-plan.js）：百分比、克數都可以改，調一項由選的那一項補 -->
       <div id="macroPanel" class="rounded-2xl bg-white border border-stone-200 p-3 space-y-3">
         <div class="scr-label mb-0">三大營養素配比（百分比、克數都可以改）</div>
+        <details id="macroRef" class="lb-calc">
+          <summary>📋 給營養師的調整參考</summary>
+          <div id="macroRefBody" class="lb-body text-base text-stone-700 leading-relaxed"></div>
+        </details>
         <p id="macroIbw" class="text-base text-stone-600 leading-relaxed"></p>
         <div id="macroIbwMethods" class="hidden grid grid-cols-1 gap-2"></div>
         <div class="space-y-2">
@@ -958,11 +962,12 @@
           <div id="macroBalance" class="grid grid-cols-3 gap-2 mt-1"></div>
         </div>
         <p id="macroNote" class="hidden rounded-xl whitespace-pre-line p-2 text-base leading-relaxed"></p>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" id="macroSuggestBtn" class="btn-secondary">用建議值</button>
-          <button type="button" id="macroClearBtn" class="btn-secondary">不設定</button>
+        <div>
+          <div class="text-base font-semibold text-stone-700">沒有營養師的處方？選一組建議（之後還可以調）</div>
+          <div id="macroPresets" class="grid grid-cols-1 gap-2 mt-1"></div>
         </div>
-        <p class="text-sm text-stone-500 leading-relaxed">建議值：蛋白質＝標準體重 × 1.2 克（至少 15%），脂肪 30%，碳水是剩下的。營養師的處方直接改上面的數字。</p>
+        <button type="button" id="macroClearBtn" class="btn-secondary w-full">不設定配比</button>
+        <p class="text-sm text-stone-500 leading-relaxed">營養師的處方直接改上面的數字。存的時候會記成「處方」，從今天開始算；報告每天都對照當天的處方。</p>
       </div>
       <div>
         <div class="scr-label">六大類份數（可留空）</div>

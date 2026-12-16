@@ -1,6 +1,7 @@
 // Google 雲端同步
 // （從 js/app.js 拆出來；app.js 只負責依序啟動）
 import { checkInbox } from './ai-inbox.js';
+import { recordPlan } from './macro-plan.js';
 import * as cloud from '../cloud.js';
 import { pickExtras, syncShape, stableStringify, mergeData, SYNC_VERSION } from '../sync.js';
 import { requiredRev } from '../version.js';
@@ -105,6 +106,7 @@ export async function cloudRun(action, { auto = false } = {}) {
     }
     c.needAuth = false;
     await doSync({ auto, first: action === 'connect' });
+    recordPlan();         // 同步帶來別台改的目標：處方從今天記
     checkInbox();         // AI 收件匣（開了才讀，最多 2 分鐘一次）
     checkSharedPacks();   // 同步帶來別台的邀請碼（舊用戶裝置可以升級）、或該檢查外食圖書館新版了
     try { sessionStorage.removeItem('diet_reauth_at'); localStorage.removeItem(SILENT_FAIL); } catch (e) { /* ignore */ }

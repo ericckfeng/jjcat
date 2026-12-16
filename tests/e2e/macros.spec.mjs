@@ -71,8 +71,8 @@ test('防呆：蛋白質不能低於標準體重 × 1.2；超出範圍停在能�
   await page.click('#macroIbwToggle');
   await page.click('[data-ibw-method=devine]');
   await expect(page.locator('#macroIbw')).toContainText('65.9 kg');
-  // 用建議值
-  await page.click('#macroSuggestBtn');
+  // 建議組合：一般
+  await page.click('[data-macro-preset=general]');
   expect([await val(page, 'tgt-pp'), await val(page, 'tgt-fp')]).toEqual(['19.8', '30']);
   await page.click('#saveTargetBtn');
   const st = await appState(page);
@@ -105,4 +105,47 @@ test('首頁：吃了／目標的達成率、吃的熱量各佔幾 %，比目標
   await expect(page.locator('#reportArea')).toContainText('P 13%・C 56%・F 31%');
   await expect(page.locator('#reportArea th', { hasText: '配比%' })).toHaveCount(1);
   await expect(page.locator('#reportArea')).toContainText('達成 38%');
+});
+
+test('處方：從今天開始記，改了從改的那天算；報告每天對照當天的處方；調整參考列體組成變化和前 30 天吃的', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('diet_tracker_v2')) return;
+    const iso = (n) => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    localStorage.setItem('diet_tracker_v2', JSON.stringify({
+      targets: { kcal: 1600, p: 80, c: 200, f: 53, ex: {} }, targetsAt: 1,
+      // 3 天前開始的舊處方：1200 大卡
+      targetPlans: [{ id: 'plan_' + iso(-3), from: iso(-3), kcal: 1200, p: 70, c: 140, f: 40, updatedAt: 1 }],
+      profile: { name: '', height: 170, sex: 'm' },
+      days: { [iso(-40)]: { smm: 25, asm: 18.2, bodyFat: 32, weight: 80 }, [iso(-2)]: { smm: 24.4, asm: 17.8, bodyFat: 30.9, weight: 78 } },
+      logs: { [iso(-1)]: [{ id: 'y', name: '便當', kcal: 1400, meal: 'lunch', p: 50, c: 180, f: 50, multiplier: 1, updatedAt: 1 }] },
+      meta: { welcomed: true }
+    }));
+  });
+  await openApp(page);
+  // 打開 App：目前的目標和舊處方不同 → 從今天記一筆
+  const plans = (await appState(page)).targetPlans;
+  expect(plans.map(p => p.kcal)).toEqual([1200, 1600]);
+  const today = await page.evaluate(() => window.__dietApp.ui.date);
+  expect(plans[1].from).toBe(today);
+  // 報告：昨天吃 1400，對照當時的 1200 處方 → 超標 1 天
+  await page.click('.mobile-nav-tab[data-tab=report]');
+  await page.click('[data-days="7"]');
+  await page.click('#genReportBtn');
+  await expect(page.locator('#reportArea')).toContainText('處方（期間內改過，每天對照當天的處方）');
+  await expect(page.locator('#reportArea')).toContainText('超標 1 天');
+  // 調整參考
+  await openSettings(page, '[data-screen=scr-targets]');
+  await page.click('#macroRef summary');
+  const ref = page.locator('#macroRefBody');
+  await expect(ref).toContainText('骨骼肌 24.4 kg（-0.6）');
+  await expect(ref).toContainText('四肢肌肉 17.8 kg（-0.4）');
+  await expect(ref).toContainText('前 30 天平均');
+  await expect(ref).toContainText('處方紀錄');
+  // 同一天再改：只留一筆今天的
+  await page.click('[data-macro-preset=keepMuscle]');
+  await page.click('#saveTargetBtn');
+  await page.waitForTimeout(100);
+  const after = (await appState(page)).targetPlans;
+  expect(after.length).toBe(2);
+  expect(after.find(p => p.from === today).macroPct.f).toBe(25);
 });

@@ -59,3 +59,37 @@ test('吃進去的熱量各佔幾 %；達成率', () => {
   assert.equal(achieved(60, 80), 75);
   assert.equal(achieved(60, null), null);
 });
+
+import { PRESETS, planFor, upsertPlan, targetsOn, plansInRange, bodyCompChange } from '../../js/macros.js';
+test('建議組合：一般、減重保肌、常做重訓', () => {
+  assert.equal(PRESETS.length, 3);
+  assert.deepEqual(suggestPct(1600, 63.6, 'keepMuscle'), { p: 25.4, c: 49.6, f: 25 });   // 63.6 × 1.6 = 102 克
+  assert.deepEqual(suggestPct(1600, 63.6, 'training'), { p: 31.8, c: 45, f: 23.2 });   // 碳水至少 45%，先少給脂肪
+});
+test('處方歷史：從改的那天開始；同一天只留最後一次；沒變不新增', () => {
+  let plans = upsertPlan([], { kcal: 1600, p: 80, c: 200, f: 53, ex: {} }, '2026-12-16', 1);
+  assert.deepEqual(plans, [{ id: 'plan_2026-12-16', from: '2026-12-16', kcal: 1600, p: 80, c: 200, f: 53, updatedAt: 1 }]);
+  assert.equal(upsertPlan(plans, { kcal: 1600, p: 80, c: 200, f: 53 }, '2026-12-20', 2), null);   // 沒變
+  plans = upsertPlan(plans, { kcal: 1600, p: 80, c: 220, f: 44, macroPct: { p: 20, c: 55, f: 25 } }, '2026-12-20', 3);
+  plans = upsertPlan(plans, { kcal: 1600, p: 85, c: 215, f: 44, macroPct: { p: 21, c: 54, f: 25 } }, '2026-12-20', 4);
+  assert.equal(plans.length, 2);
+  assert.equal(planFor(plans, '2026-12-19').c, 200);
+  assert.equal(planFor(plans, '2026-12-20').p, 85);
+  assert.equal(planFor(plans, '2026-12-15'), null);
+  const tg = { kcal: 1600, p: 85, c: 215, f: 44, water: 2000 };
+  assert.deepEqual(targetsOn(tg, plans, '2026-12-18'), { ...tg, kcal: 1600, p: 80, c: 200, f: 53, ex: {}, macroPct: undefined });
+  assert.equal(targetsOn(tg, plans, '2026-12-01'), tg);   // 還沒開始記處方：照現在的
+  assert.deepEqual(plansInRange(plans, '2026-12-17', '2026-12-23').map(x => x.from), ['2026-12-16', '2026-12-20']);
+  assert.deepEqual(plansInRange(plans, '2026-12-21', '2026-12-23').map(x => x.from), ['2026-12-20']);
+});
+test('體組成跟一個月前比：骨骼肌、四肢肌肉、體脂', () => {
+  const days = {
+    '2026-11-10': { smm: 25.0, asm: 18.2, bodyFat: 32, weight: 80 },
+    '2026-11-30': { smm: 24.8, bodyFat: 31.5, weight: 79 },
+    '2026-12-12': { smm: 24.4, asm: 17.8, bodyFat: 30.9, weight: 78, bmr: 1500 }
+  };
+  const r = bodyCompChange(days, '2026-12-16');
+  assert.deepEqual([r.last, r.prev], ['2026-12-12', '2026-11-10']);   // 21 天以前最近的一次
+  assert.deepEqual(r.rows.map(x => [x.key, x.diff]), [['smm', -0.6], ['asm', -0.4], ['bodyFat', -1.1], ['weight', -2], ['bmr', null]]);
+  assert.equal(bodyCompChange({}, '2026-12-16'), null);
+});

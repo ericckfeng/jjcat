@@ -6,6 +6,7 @@ import { copyEntries } from '../meals.js';
 import { weekOf } from '../bank.js';
 import { wallDays, wallPhotoCount } from '../photowall.js';
 import { featureOn } from '../features.js';
+import { targetsOn } from '../macros.js';
 import { dailyVitals, vitalsSummary, glucoseKindLabel } from '../vitals.js';
 import { $, addDays, datesBetween, dayTotals, esc, fmt, fmtMD, hydratePhotos, now, num, openConfirm, parseDate, persist, r1, showToast, state, todayStr, tombstone, ui, uid } from './core.js';
 import { deleteEntryPhotos, meterHTML, openLightbox, renderAll } from './today.js';
@@ -23,12 +24,13 @@ export function rangeStats(dates) {
   const waters = dates.map(d => num((state.days[d] || {}).water)).filter(v => v != null);
   const exMins = dates.map(d => num((state.days[d] || {}).exMin) || 0);
   const stepsList = dates.map(d => num((state.days[d] || {}).steps)).filter(v => v != null && v > 0);
-  const target = state.targets.kcal;
+  // 超標看那一天的處方（處方從改的那天開始算）
+  const over = (t, i) => t.count > 0 && t.kcal > targetsOn(state.targets, state.targetPlans, dates[i]).kcal;
   return {
     totals,
     loggedDays: logged.length,
     avgKcal: avg(logged, t => t.kcal),
-    overDays: logged.filter(t => t.kcal > target).length,
+    overDays: totals.filter(over).length,
     avgMacro: Object.fromEntries(MACRO_KEYS.map(k => [k, avg(macroDays, t => t[k])])),
     macroDays: macroDays.length,
     avgEx: Object.fromEntries(EX_KEYS.map(k => [k, avg(exDays, t => t.ex[k])])),

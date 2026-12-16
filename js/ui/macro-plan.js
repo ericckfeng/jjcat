@@ -1,8 +1,9 @@
 // 每日目標的「三大營養素配比」：百分比、克數都可以改，調一項由選的那一項補（純函式在 js/macros.js）。
 // 標準體重的算法存 profile.ibwMethod（同步）；配比存 targets.macroPct，克數照舊存 targets.p／c／f。
-import { MACROS, LABEL, IBW_METHODS, PROTEIN_FLOOR, idealWeight, pctFromGrams, gramsFromPct, adjustPct, suggestPct, checkPct } from '../macros.js';
+import { MACROS, LABEL, IBW_METHODS, PROTEIN_FLOOR, PRESETS, idealWeight, pctFromGrams, gramsFromPct, adjustPct, suggestPct, checkPct, intakeShare, upsertPlan, bodyCompChange } from '../macros.js';
 import { latestBodyComp } from '../targets.js';
-import { $, num, state, todayStr } from './core.js';
+import { $, addDays, datesBetween, esc, fmt, fmtMD, now, num, persist, state, todayStr } from './core.js';
+import { rangeStats } from './trends.js';
 
 export const DEFAULT_BALANCE = { p: 'c', c: 'f', f: 'c' };   // 沒選的話：調碳水由脂肪補，調脂肪、蛋白質由碳水補
 // touched：這次有動到配比（調了、改了熱量、用建議值…）。沒動到就照原本的克數存、不檢查（只改喝水的人不會被擋）
@@ -54,6 +55,8 @@ export function renderMacroPlan({ keepGrams = false } = {}) {
     $('macroPerKg-' + k).textContent = perKg.join('・');
     document.querySelector(`[data-macro-row="${k}"]`).classList.toggle('is-warn', chk.warns.some(w => w.startsWith(LABEL[k])));
   });
+  $('macroPresets').innerHTML = PRESETS.map(x => `<button type="button" data-macro-preset="${x.key}" class="toggle-btn justify-start text-left"><span><b>${x.label}</b>　<span class="text-sm">${x.sub}</span></span></button>`).join('');
+  if ($('macroRef').open) renderMacroRef();
   $('macroBalance').innerHTML = MACROS.map(k => `<button type="button" data-macro-balance="${k}" class="toggle-btn${macroDraft.balance === k ? ' is-active' : ''}">${LABEL[k]}</button>`).join('');
   const lines = [];
   if (macroDraft.note) lines.push('⚠ ' + macroDraft.note);
@@ -112,6 +115,42 @@ export function macroFromGrams(g) {
   renderMacroPlan();
 }
 
+// 處方：目標（熱量、三大營養素、份數）有變就記一筆，從今天開始算（同一天改好幾次只留最後一次）
+// 還沒設過目標的新裝置（targetsAt 是 0）不記，免得把預設的 1800 記成處方
+export function recordPlan() {
+  if (!state.targetsAt) return;
+  const next = upsertPlan(state.targetPlans, state.targets, todayStr(), now());
+  if (!next) return;
+  state.targetPlans = next;
+  persist();
+}
+
+// 給營養師的調整參考：體組成跟一個月前比、前 30 天平均吃了什麼、處方歷史
+export function renderMacroRef() {
+  const today = todayStr();
+  const ibw = ibwNow();
+  const out = [];
+  const bc = bodyCompChange(state.days, today);
+  if (bc) {
+    out.push(`<div class="font-semibold">體組成（${fmtMD(bc.last)}${bc.prev ? '，和 ' + fmtMD(bc.prev) + ' 比' : '，還沒有一個月前的可以比'}）</div>`);
+    out.push('<ul class="list-disc pl-5">' + bc.rows.map(r => `<li>${r.label} ${fmt(r.now, 1)} ${r.unit}${r.diff != null ? `（<b class="${r.diff < 0 && (r.key === 'smm' || r.key === 'asm') ? 'text-rose-700' : ''}">${r.diff > 0 ? '+' : ''}${r.diff}</b>）` : ''}</li>`).join('') + '</ul>');
+  } else out.push('<div class="text-stone-500">還沒有體脂機（InBody）的記錄：首頁「📊 體脂機報告」填骨骼肌、體脂率。</div>');
+  const dates = datesBetween(addDays(today, -30), addDays(today, -1));
+  const s = rangeStats(dates);
+  if (s.macroDays) {
+    const sh = intakeShare(s.avgMacro);
+    const perKg = (g) => (ibw ? '，每公斤標準體重 ' + (Math.round(g / ibw * 10) / 10) + ' 克' : '');
+    out.push(`<div class="font-semibold mt-2">前 30 天平均（${s.loggedDays} 天有記，營養素 ${s.macroDays} 天）</div>`);
+    out.push('<ul class="list-disc pl-5">' + `<li>熱量 ${fmt(s.avgKcal)} kcal</li>` + MACROS.map(k => `<li>${LABEL[k]} ${fmt(s.avgMacro[k], 1)} 克・佔 ${sh[k]}%${k === 'p' ? perKg(s.avgMacro[k]) : ''}</li>`).join('') + '</ul>');
+  } else out.push('<div class="text-stone-500 mt-2">前 30 天沒有營養素的記錄。</div>');
+  const plans = (state.targetPlans || []).slice().sort((a, b) => b.from.localeCompare(a.from)).slice(0, 6);
+  if (plans.length) {
+    out.push('<div class="font-semibold mt-2">處方紀錄</div>');
+    out.push('<ul class="list-disc pl-5">' + plans.map(p => `<li>${esc(fmtMD(p.from))} 起：${fmt(p.kcal)} kcal${p.p ? '・P ' + p.p + '・C ' + p.c + '・F ' + p.f + ' 克' : ''}${p.macroPct ? '（' + MACROS.map(k => p.macroPct[k]).join('／') + '%）' : ''}</li>`).join('') + '</ul>');
+  }
+  $('macroRefBody').innerHTML = out.join('');
+}
+
 export function setup() {
   $('macroPanel').addEventListener('click', (e) => {
     const step = e.target.closest('[data-macro-step]');
@@ -133,14 +172,17 @@ export function setup() {
   });
   // 改熱量：比例不變，克數跟著變（下限也跟著變）
   $('tgt-kcal').addEventListener('input', () => { macroDraft.note = ''; if (macroDraft.pct) macroDraft.touched = true; renderMacroPlan(); });
-  $('macroSuggestBtn').addEventListener('click', () => {
-    const s = suggestPct(kcalNow(), ibwNow());
+  $('macroPresets').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-macro-preset]');
+    if (!b) return;
+    const s = suggestPct(kcalNow(), ibwNow(), b.getAttribute('data-macro-preset'));
     if (!s) return;
     macroDraft.pct = s;
     macroDraft.note = '';
     macroDraft.touched = true;
     renderMacroPlan();
   });
+  $('macroRef').addEventListener('toggle', () => { if ($('macroRef').open) renderMacroRef(); });
   $('macroClearBtn').addEventListener('click', () => {
     macroDraft.pct = null;
     macroDraft.note = '';

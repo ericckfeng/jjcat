@@ -1,6 +1,6 @@
 // ⚙️ 設定、每日目標、每餐份數分配、依體重試算、字體、版本與我的裝置
 // （從 js/app.js 拆出來；app.js 只負責依序啟動）
-import { initMacroDraft, renderMacroPlan, macroFromGrams, macroToSave, macroDraft } from './macro-plan.js';
+import { initMacroDraft, renderMacroPlan, macroFromGrams, macroToSave, macroDraft, recordPlan } from './macro-plan.js';
 import * as cloud from '../cloud.js';
 import { MEAL_META, EX_META, EX_KEYS, MACRO_KEYS } from '../nutrition.js';
 import { rollingAverage, latestSmi, smiLow } from '../body.js';
@@ -303,6 +303,7 @@ export function applyCalc() {
   const tw = calcFatTarget();
   if (tw) { state.targets.weight = tw; state.targets.bodyFat = num($('calcTargetFat').value); }
   state.targetsAt = now();
+  recordPlan();
   persist();
   renderAll();
   fillTargetFields();   // 底下的每日目標頁換成新的數字
@@ -497,6 +498,7 @@ export function setup() {
     // 標準體重的算法（蛋白質下限用）：存在基本資料，會同步
     if ((state.profile.ibwMethod || 'bmi22') !== macroDraft.method) { state.profile.ibwMethod = macroDraft.method; state.profileAt = now(); }
     state.targetsAt = now();
+    recordPlan();   // 處方從今天開始算
     persist();
     renderAll();
     closeScreen();

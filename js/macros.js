@@ -79,13 +79,21 @@ export function adjustPct(pct, key, value, balance, { kcal, ibw } = {}) {
   return { pct: out, note };
 }
 
-// 建議值：蛋白質＝標準體重 × 1.2 克（至少 15%），脂肪 30%，碳水是剩下的（碳水少於 45% 時先少給脂肪，最少 20%）
-export function suggestPct(kcal, ibw) {
+// 給沒有營養師的人選的建議組合：蛋白質＝標準體重 × 幾克，脂肪佔幾 %，碳水是剩下的
+export const PRESETS = [
+  { key: 'general', label: '一般', perKg: 1.2, f: 30, sub: '蛋白質每公斤標準體重 1.2 克、脂肪 30%' },
+  { key: 'keepMuscle', label: '減重保肌', perKg: 1.6, f: 25, sub: '蛋白質 1.6 克、脂肪 25%，減重時保住肌肉' },
+  { key: 'training', label: '常做重訓', perKg: 2.0, f: 25, sub: '蛋白質 2.0 克、脂肪 25%' }
+];
+// 建議值：蛋白質＝標準體重 × 組合的克數（至少 15%、至少下限），脂肪照組合，碳水是剩下的（碳水少於 45% 時先少給脂肪，最少 20%）
+export function suggestPct(kcal, ibw, preset = 'general') {
   const k = Number(kcal);
   if (!(k > 0)) return null;
-  let p = Math.max(15, proteinFloorPct(k, ibw));
+  const ps = PRESETS.find(x => x.key === preset) || PRESETS[0];
+  const want = ibw > 0 ? r1(ibw * ps.perKg * 4 / k * 100) : 0;
+  let p = Math.max(15, proteinFloorPct(k, ibw), want);
   p = Math.min(p, HARD.p[1]);
-  let f = 30;
+  let f = ps.f;
   let c = 100 - p - f;
   if (c < 45) { f = Math.max(20, f - (45 - c)); c = 100 - p - f; }
   return { p: r1(p), c: r1(c), f: r1(f) };
@@ -119,4 +127,56 @@ export function intakeShare(g) {
 // 達成率 %：吃了 / 目標
 export function achieved(val, target) {
   return target > 0 ? Math.round((Number(val) || 0) / target * 100) : null;
+}
+
+/* ---------- 處方歷史（最上層 targetPlans，清單：[{ id: 'plan_<日期>', from, kcal, p, c, f, macroPct?, ex?, updatedAt }]） ---------- */
+// 改處方從改的那天開始算；同一天改好幾次只留最後一次。報告每天對照當天的處方，舊的日子不會被新處方誤判
+const PLAN_KEYS = ['kcal', 'p', 'c', 'f'];
+const sameNum = (a, b) => (Number(a) || 0) === (Number(b) || 0);
+export function planFor(plans, date) {
+  return (plans || []).filter(x => x && x.from && x.from <= date).sort((a, b) => a.from.localeCompare(b.from)).pop() || null;
+}
+// 目標有變（或還沒有處方）：回傳新的清單；沒變回 null
+export function upsertPlan(plans, targets, today, at) {
+  const t = targets || {};
+  if (!(Number(t.kcal) > 0)) return null;
+  const cur = planFor(plans, today);
+  const exSame = JSON.stringify(cur && cur.ex || {}) === JSON.stringify(t.ex || {});
+  if (cur && PLAN_KEYS.every(k => sameNum(cur[k], t[k])) && exSame) return null;
+  const plan = { id: 'plan_' + today, from: today, kcal: t.kcal, p: t.p ?? null, c: t.c ?? null, f: t.f ?? null, updatedAt: at };
+  if (t.macroPct) plan.macroPct = { ...t.macroPct };
+  if (t.ex && Object.keys(t.ex).length) plan.ex = { ...t.ex };
+  return [...(plans || []).filter(x => x.id !== plan.id), plan];
+}
+// 那一天的目標：有處方用處方的熱量、三大營養素、份數；其他（喝水、步數…）照現在的目標
+export function targetsOn(targets, plans, date) {
+  const pl = planFor(plans, date);
+  if (!pl) return targets;
+  return { ...targets, kcal: pl.kcal, p: pl.p, c: pl.c, f: pl.f, ex: pl.ex || targets.ex || {}, macroPct: pl.macroPct };
+}
+// 一段期間用過的處方（期間開始那天有效的，加上期間內改的）
+export function plansInRange(plans, from, to) {
+  const first = planFor(plans, from);
+  const inside = (plans || []).filter(x => x.from > from && x.from <= to).sort((a, b) => a.from.localeCompare(b.from));
+  return [...(first ? [first] : []), ...inside];
+}
+
+/* ---------- 給營養師的調整參考：體組成跟一個月前比 ---------- */
+// days：每日資料；找最近一次有骨骼肌或體脂的，再找 21 天以前最近的一次比
+export const BC_KEYS = [['smm', '骨骼肌', 'kg'], ['asm', '四肢肌肉', 'kg'], ['bodyFat', '體脂率', '%'], ['weight', '體重', 'kg'], ['bmr', '基礎代謝', 'kcal']];
+export function bodyCompChange(days, today, gapDays = 21) {
+  const has = (d) => d && (Number(d.smm) > 0 || Number(d.bodyFat) > 0);
+  const dates = Object.keys(days || {}).filter(k => k <= today && has(days[k])).sort();
+  if (!dates.length) return null;
+  const last = dates[dates.length - 1];
+  const t = new Date(last + 'T12:00:00');
+  t.setDate(t.getDate() - gapDays);
+  const limit = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+  const prev = dates.filter(k => k <= limit).pop() || null;
+  const rows = BC_KEYS.map(([k, label, unit]) => {
+    const a = Number((days[last] || {})[k]) || null;
+    const b = prev ? Number((days[prev] || {})[k]) || null : null;
+    return { key: k, label, unit, now: a, before: b, diff: a != null && b != null ? r1(a - b) : null };
+  }).filter(x => x.now != null);
+  return { last, prev, rows };
 }

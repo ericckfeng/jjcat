@@ -77,7 +77,7 @@ async function seed(page) {
   });
 }
 
-test('待查清單：列出每天的待查，點一筆就能改；改好了就從清單消失', async ({ page }) => {
+test('待查清單：列出每天的待查，點一筆就能改；填了熱量自動取消「暫估待修」，存了就從清單消失', async ({ page }) => {
   await seed(page);
   await openApp(page);
   await expect(page.locator('#lookupTileT')).toHaveText('還有 2 筆待查');
@@ -88,8 +88,9 @@ test('待查清單：列出每天的待查，點一筆就能改；改好了就�
   await expect(page.locator('#editLogModal')).toBeVisible();
   await expect(page.locator('#editLookupInfo')).toHaveText('記的時候用手比：拳頭 1/3 × 2・炸物・酥皮・肥肉');
   await page.fill('#editLogNameInput', '春捲');
+  await expect(page.locator('#editLogPendingCheck')).toBeChecked();
   await page.fill('#editLogKcalInput', '300');
-  await page.uncheck('#editLogPendingCheck');
+  await expect(page.locator('#editLogPendingCheck')).not.toBeChecked();   // 以前要自己取消，常忘了
   await page.click('#editLogForm [type=submit]');
   await expect(page.locator('[data-lookup-edit]')).toHaveCount(1);
   await expect(page.locator('#lookupTileT')).toHaveText('還有 1 筆待查');

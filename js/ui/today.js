@@ -452,7 +452,11 @@ export function setup() {
   });
   $('editLogForm').addEventListener('input', (e) => {
     const id = e.target.id || '';
-    if (id === 'editLogKcalInput' || /^edit-(p|c|f|ex-\w+)$/.test(id)) rebaseEditPortion();
+    if (id === 'editLogKcalInput' || /^edit-(p|c|f|ex-\w+)$/.test(id)) {
+      rebaseEditPortion();
+      // 待查的記錄填了熱量＝查到了：不再標「暫估待修」（以前要自己取消小勾勾，常忘了，一直留在待查清單）
+      $('editLogPendingCheck').checked = false;
+    }
   });
   $('editLogForm').addEventListener('submit', async (e) => {
     e.preventDefault();

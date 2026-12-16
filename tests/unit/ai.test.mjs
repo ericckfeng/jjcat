@@ -88,8 +88,14 @@ test('AI 品項變成「食物」：改克數時營養素和六大類等比例�
 });
 
 test('整理營養標示', () => {
-  assert.deepEqual(normalizeLabel({ found: true, name: '高纖蘇打餅', serving_g: 30, servings_per_package: 6, kcal: 132.4, protein: 2.7, fat: 4.8, carbs: 19.6, sugar: 1.2, sodium_mg: 150.6 }),
-    { name: '高纖蘇打餅', servingG: 30, servings: 6, kcal: 132, kj: null, p: 2.7, c: 19.6, f: 4.8, sugar: 1.2, na: 151, ex: null });
+  const { per100, ...lb1 } = normalizeLabel({ found: true, name: '高纖蘇打餅', serving_g: 30, servings_per_package: 6, kcal: 132.4, protein: 2.7, fat: 4.8, carbs: 19.6, sugar: 1.2, sodium_mg: 150.6 });
+  assert.deepEqual(lb1, { name: '高纖蘇打餅', servingG: 30, servings: 6, kcal: 132, kj: null, p: 2.7, c: 19.6, f: 4.8, sugar: 1.2, na: 151, ex: null });
+  // 沒有「每 100 公克」那一欄：用每份 ÷ 每份克數換算，吃了幾克就能算
+  assert.deepEqual(per100, { kcal: 441, p: 9, f: 16, c: 65.3, sugar: 4, na: 502 });
+  // 標示有「每 100 公克」那一欄：用那一欄
+  assert.deepEqual(normalizeLabel({ found: true, serving_g: 30, kcal: 132, per_100g: { kcal: 440, protein: 9, fat: 16, carbs: 65.3, sugar: 4, sodium_mg: 500 } }).per100, { kcal: 440, p: 9, f: 16, c: 65.3, sugar: 4, na: 500 });
+  // 沒有克數：算不出每 100 克（只能照一份）
+  assert.equal(normalizeLabel({ found: true, kcal: 132 }).per100, null);
   assert.equal(normalizeLabel({ found: false }), null);
   assert.equal(normalizeLabel({ found: true }), null, '沒有熱量不算');
 });
@@ -164,8 +170,9 @@ test('用自己的 AI App：提示詞要表格；貼回的回答（```csv、Mark
   assert.deepEqual(prose.skipped, ['味噌湯 一碗']);
 
   assert.match(LABEL_PASTE_PROMPT, /名稱,每份克數,本包裝份數,熱量\(kcal\)/);
+  assert.match(LABEL_PASTE_PROMPT, /每100克熱量/);
   assert.deepEqual(labelFromPaste('```csv\n名稱,每份克數,本包裝份數,熱量(kcal),千焦耳(kJ),蛋白質(g),脂肪(g),碳水(g),糖(g),鈉(mg)\n燕麥片,30,10,115,,3.5,2,20,1,45\n```'),
-    { name: '燕麥片', servingG: 30, servings: 10, kcal: 115, kj: null, p: 3.5, c: 20, f: 2, sugar: 1, na: 45, ex: null });
+    { name: '燕麥片', servingG: 30, servings: 10, kcal: 115, kj: null, p: 3.5, c: 20, f: 2, sugar: 1, na: 45, ex: null, per100: { kcal: 383, p: 11.7, f: 6.7, c: 66.7, sugar: 3.3, na: 150 } });
   // 一行一行的寫法；只有千焦耳 → 換成大卡
   const lb = labelFromPaste('名稱：某餅乾\n每份克數：25 公克\n熱量：\n千焦耳：502\n蛋白質：1.5 公克');
   assert.equal(lb.kcal, 120);

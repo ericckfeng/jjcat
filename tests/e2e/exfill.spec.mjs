@@ -97,7 +97,7 @@ test('拍營養標示：AI 順便估一份的六大類份數，照吃的量換�
   await page.click('[form=addFoodForm][type=submit]');
   await expect(page.locator('#scr-manual')).toBeHidden();
   const it = (await appState(page)).logs[today].find(x => x.name === '高纖蘇打餅');
-  expect(it).toMatchObject({ ex: { grain: 2.3, oil: 1.5 }, exAi: true, label: { ex: { grain: 1.5, oil: 1 } } });
+  expect(it).toMatchObject({ ex: { grain: 2.3, oil: 1.5 }, exAi: true, grams: 45, label: { g: 100, servingG: 30, ex: { grain: 5, oil: 3.3 } } });   // 標示存成每 100 克
 });
 
 test('不用 AI：依營養素換算；類別照名稱猜、可以改，份數跟著重算；沒有營養素的算不出來；標「換算」', async ({ page }) => {

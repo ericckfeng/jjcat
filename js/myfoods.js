@@ -128,10 +128,12 @@ export function sortByUse(foods, logs) {
 export function formFromManual({ name, nutr, label, grams, mult = 1 }) {
   const form = { name, servingG: '', servingLabel: '', kcal: nutr.kcal, p: nutr.p, f: nutr.f, c: nutr.c, ex: { ...(nutr.ex || {}) } };
   if (label && label.g > 0 && grams > 0) {
-    const g = r1(grams / (mult || 1));   // 一份＝這次一份吃的克數
+    // 一份＝標示上的「每一份量」；標示沒寫就用這次一份吃的克數
+    const g = label.servingG > 0 ? label.servingG : r1(grams / (mult || 1));
     const m = g / label.g;
     Object.assign(form, { servingG: g, kcal: Math.round(label.kcal * m) });
-    ['p', 'f', 'c'].forEach(k => { form[k] = label[k] == null ? '' : r1(label[k] * m); });
+    ['p', 'f', 'c', 'sugar'].forEach(k => { form[k] = label[k] == null ? '' : r1(label[k] * m); });
+    if (label.na != null) form.na = Math.round(label.na * m);
   }
   ['p', 'f', 'c'].forEach(k => { if (form[k] == null) form[k] = ''; });
   return form;

@@ -55,7 +55,7 @@ export function labelCalcHTML(prefix) {
       <div class="lb-line">標示上寫：每 ${inp('g', '克')} 克</div>
       <div class="lb-grid">${LB_FIELDS.map(([k, t]) => `<label><span>${t}</span>${inp(k, '')}</label>`).join('')}</div>
       <div class="lb-line">我吃了 ${inp('eat', '克')} 克
-        <button type="button" data-lb-one="${prefix}" class="chip-btn chip-lg">吃了 1 份</button></div>
+        <span id="${prefix}-lb-chips" class="inline-flex flex-wrap gap-2"><button type="button" data-lb-one="${prefix}" class="chip-btn chip-lg">吃了 1 份</button></span></div>
       <div id="${prefix}-lb-out" class="lb-out" aria-live="polite"></div>
       ${prefix === 'edit' ? `<button type="button" id="edit-lb-mine" class="btn-secondary w-full bg-white">⭐ 照這個標示存成「我的食物」</button>` : ''}
     </div>
@@ -71,13 +71,13 @@ export function applyLabelCalc(prefix) {
   const l = readLabel(prefix);
   const r = scaleLabel(l, l.eat);
   const out = $(prefix + '-lb-out');
-  if (!r) { out.textContent = ''; return; }
+  if (!r) { out.textContent = ''; if (prefix === 'add') showPortionByGrams(false); return; }
   $(KCAL_FIELD[prefix]).value = r.kcal;
   MACRO_KEYS.forEach(k => { if (r[k] != null) $(prefix + '-' + k).value = r[k]; });
   if (r.ex) EX_KEYS.forEach(k => { $(prefix + '-ex-' + k).value = r.ex[k] || ''; });
   if (r.sugar != null) $(prefix + '-sugar').value = r.sugar;
   if (r.na != null) $(prefix + '-na').value = Math.round(r.na);
-  if (prefix === 'add') { setPortion(1); $('addMore').open = true; $('addNutrDetails').open = true; }   // 算出來的就是吃的量
+  if (prefix === 'add') { setPortion(1); showPortionByGrams(true); $('addMore').open = true; $('addNutrDetails').open = true; }   // 算出來的就是吃的量（照克數，不用選份數）
   if (prefix === 'edit' && editPortion && editPortion.field === 'grams') { $('editPortionInput').value = l.eat; rebaseEditPortion(); }
   const parts = [r.kcal + ' 大卡'].concat(['p', 'f', 'c'].filter(k => r[k] != null).map(k => MACRO_META[k].label + ' ' + r[k] + ' 克'))
     .concat(r.sugar != null ? ['糖 ' + r.sugar + ' 克'] : []).concat(r.na != null ? ['鈉 ' + Math.round(r.na) + ' 毫克'] : [])
@@ -91,16 +91,31 @@ export function labelExtra(prefix, mult) {
   const label = { g: Number(l.g), kcal: Number(l.kcal) };
   ['p', 'c', 'f', 'sugar', 'na'].forEach(k => { if (l[k] !== '') label[k] = Number(l[k]); });
   if (l.ex) label.ex = { ...l.ex };
+  if (labelMeta[prefix]) Object.assign(label, labelMeta[prefix]);   // 每份幾克、本包裝幾份（之後修改時克數按鈕還在）
   // 糖、鈉已經填在營養素欄位上（照吃的量和份數換算），這裡不重複算
   const r = scaleLabel(l, l.eat);
   const out = { label, grams: Math.round(Number(l.eat) * mult * 10) / 10 };
   if (r.ex) out.exAi = true;   // 這筆的六大類份數是 AI 估的
   return out;
 }
+export function renderLabelChips(prefix) {
+  const lb = labelMeta[prefix] || {};
+  const chips = [];
+  if (lb.servingG) chips.push([lb.servingG, '1 份 ' + lb.servingG + ' 克']);
+  if (lb.servingG && lb.servings > 1) chips.push([Math.round(lb.servingG * lb.servings * 10) / 10, '整包 ' + Math.round(lb.servingG * lb.servings * 10) / 10 + ' 克']);
+  $(prefix + '-lb-chips').innerHTML = chips.length
+    ? chips.map(([g, t]) => `<button type="button" data-lb-eatset="${prefix}:${g}" class="chip-btn chip-lg">${t}</button>`).join('')
+    : `<button type="button" data-lb-one="${prefix}" class="chip-btn chip-lg">吃了 1 份</button>`;
+}
+// 標示上的「每一份量幾克、本包裝幾份」（AI 讀到的；畫面的克數按鈕用）
+export const labelMeta = { add: null, edit: null };
 export function fillLabelCalc(prefix, item) {
   const lb = item && item.label;
   ['g', 'kcal', 'p', 'c', 'f', 'sugar', 'na'].forEach(k => { $(prefix + '-lb-' + k).value = lb && lb[k] != null ? lb[k] : ''; });
   labelEx[prefix] = lb && lb.ex ? { ...lb.ex } : null;
+  labelMeta[prefix] = lb && (lb.servingG || lb.servings) ? { servingG: lb.servingG, servings: lb.servings } : null;
+  renderLabelChips(prefix);
+  if (prefix === 'add') showPortionByGrams(false);
   $(prefix + '-lb-eat').value = lb && item.grams != null ? item.grams : '';
   $(prefix + '-lb-out').textContent = '';
   setBox(prefix + '-lb-note', null, '');
@@ -112,6 +127,11 @@ export function resetLabelCalc(prefix) {
   $(prefix + '-lb-paste').classList.add('hidden');
   $(prefix + '-lb-pastetext').value = '';
   labelPhoto[prefix] = null;
+}
+// 照營養標示算出來的：吃的量看克數，「半份／1 份／2 份」收起來（不然會再乘一次）
+export function showPortionByGrams(on) {
+  $('portionWrap').classList.toggle('hidden', on);
+  $('portionGramNote').classList.toggle('hidden', !on);
 }
 export function setPortion(v) {
   $('portionSelect').value = String(v);
@@ -145,6 +165,13 @@ export function setup() {
       const prefix = one.getAttribute('data-lb-one');
       const g = $(prefix + '-lb-g').value;
       if (!g) { showToast('先填標示上「每幾克」'); return; }
+      $(prefix + '-lb-eat').value = g;
+      applyLabelCalc(prefix);
+      return;
+    }
+    const eatset = e.target.closest('[data-lb-eatset]');
+    if (eatset) {
+      const [prefix, g] = eatset.getAttribute('data-lb-eatset').split(':');
       $(prefix + '-lb-eat').value = g;
       applyLabelCalc(prefix);
       return;

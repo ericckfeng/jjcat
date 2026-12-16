@@ -1,5 +1,6 @@
 // AI 辨識（Gemini Key、用自己的 AI App）
 // （從 js/app.js 拆出來；app.js 只負責依序啟動）
+import { scaleEx } from '../exfill.js';
 import { MEAL_META } from '../nutrition.js';
 import { energyDensity } from '../foods.js';
 import { callGemini, PING_REQUEST, CHECK_KCAL, runAiCheck, checkReport, normalizeMeal, buildRequest, mealPrompt, MEAL_SCHEMA, mealPastePrompt, mealFromPaste, aiItemToFood, normalizeLabel, LABEL_PROMPT, LABEL_SCHEMA } from '../ai.js';
@@ -197,7 +198,15 @@ export function applyLabelResult(prefix, lb) {
     if (prefix === 'add') { $('saveMineCheck').checked = true; setAddLabelByAi(true); }
     const per = lb.servingG ? '每份 ' + lb.servingG + ' 公克' + (lb.servings ? '、這包有 ' + lb.servings + ' 份' : '') + '。' : '';
     const kj = lb.kj ? '（標示是 ' + lb.kj + ' 千焦耳，已換成大卡）' : '';
-    if (lb.servingG) {
+    if (lb.per100) {
+      // 一律用克數算：標示換成「每 100 克」，吃了幾克就照比例；預設吃 1 份的克數（不知道每份幾克就請使用者填）
+      const ex100 = lb.ex && lb.servingG ? scaleEx(lb.ex, 100 / lb.servingG) : null;
+      fillLabelCalc(prefix, { label: { g: 100, ...lb.per100, ex: ex100, servingG: lb.servingG, servings: lb.servings } });
+      if (lb.servingG) $(prefix + '-lb-eat').value = lb.servingG;
+      applyLabelCalc(prefix);
+      setBox(note, 'info', 'AI 讀到：每 100 克 ' + lb.per100.kcal + ' 大卡' + kj + '。' + per
+        + (lb.servingG ? '先填了 1 份（' + lb.servingG + ' 克），吃的不一樣就改「我吃了幾克」。' : '請在「我吃了幾克」填你吃了幾克。') + '請對照包裝確認。');
+    } else if (lb.servingG) {
       fillLabelCalc(prefix, { label: { g: lb.servingG, kcal: lb.kcal, p: lb.p, c: lb.c, f: lb.f, sugar: lb.sugar, na: lb.na, ex: lb.ex } });
       if (!$(prefix + '-lb-eat').value) $(prefix + '-lb-eat').value = lb.servingG;
       applyLabelCalc(prefix);
@@ -207,7 +216,7 @@ export function applyLabelResult(prefix, lb) {
       $(KCAL_FIELD[prefix]).value = lb.kcal;
       writeNutrFields(prefix, { p: lb.p, c: lb.c, f: lb.f, sugar: lb.sugar, na: lb.na, ex: lb.ex });   // 標示沒寫每份幾克：糖、鈉也直接填
       if (prefix === 'add') { $('addMore').open = true; $('addNutrDetails').open = true; }
-      setBox(note, 'info', 'AI 讀到：每份 ' + lb.kcal + ' 大卡' + kj + '，已填好（標示沒寫每份幾克）。請對照包裝確認。');
+      setBox(note, 'info', 'AI 讀到：每份 ' + lb.kcal + ' 大卡' + kj + '，已填好。標示上沒有克數，只能照「一份」算；有克數的話可以在「標示上寫：每幾克」自己填，就能照克數算。');
     }
   }
 }

@@ -182,19 +182,25 @@ test('拍營養標示：填進自己輸入的名稱、熱量、營養素', async
   await expect(page.locator('[data-lb-photo-text=add]')).toContainText('AI 幫我填');
   await page.setInputFiles('#add-lb-file', photo);
   await expect(page.locator('#add-lb-note')).toContainText('每份 30 公克、這包有 6 份');
-  await expect(page.locator('#add-lb-g')).toHaveValue('30');
+  // 一律照克數算：標示換成每 100 克，先填 1 份（30 克）
+  await expect(page.locator('#add-lb-g')).toHaveValue('100');
   await expect(page.locator('#add-lb-eat')).toHaveValue('30');
+  await expect(page.locator('#add-lb-chips')).toContainText('1 份 30 克');
+  await expect(page.locator('#add-lb-chips')).toContainText('整包 180 克');
   await expect(page.locator('#foodNameInput')).toHaveValue('高纖蘇打餅');
   await expect(page.locator('#foodKcalInput')).toHaveValue('132');
   await expect(page.locator('#add-p')).toHaveValue('2.7');
   await expect(page.locator('#saveMineCheck')).toBeChecked();   // 拍了標示的，預設也存到我的食物
-  await page.click('[data-portion="2"]');
+  // 「半份／1 份／2 份」收起來，吃了幾克就填幾克
+  await expect(page.locator('#portionWrap')).toBeHidden();
+  await expect(page.locator('#portionGramNote')).toBeVisible();
+  await page.fill('#add-lb-eat', '60');
   await page.click('[form=addFoodForm][type=submit]');
   await expect(page.locator('#scr-manual')).toBeHidden();   // 存照片要一點時間，關掉才算存好
   const it = (await appState(page)).logs[today].find(x => x.name === '高纖蘇打餅');
-  expect(it).toMatchObject({ kcal: 264, p: 5.4, c: 39.2, f: 9.6, hasPhoto: true, grams: 60, label: { g: 30, kcal: 132, p: 2.7, c: 19.6, f: 4.8 } });
+  expect(it).toMatchObject({ kcal: 264, p: 5.4, c: 39.2, f: 9.6, hasPhoto: true, grams: 60, label: { g: 100, kcal: 440, p: 9, c: 65.3, f: 16, servingG: 30, servings: 6 } });
   const mine = (await appState(page)).customFoods.find(f => f.name === '高纖蘇打餅');
-  expect(mine).toMatchObject({ source: 'ai-label', serving: { g: 30 }, per100g: { kcal: 440, p: 9, f: 16, c: 65.33 } });
+  expect(mine).toMatchObject({ source: 'ai-label', serving: { g: 30 }, per100g: { kcal: 440, p: 9, f: 16, c: 65.33 } });   // 一份＝標示的 30 克
   await expect(page.locator('#toast')).toContainText('也存到我的食物了');
 });
 
@@ -335,7 +341,8 @@ test('拍營養標示：傳給自己的 AI App → 貼回答 → 填好標示和
   expect((await page.evaluate(() => window.__shared[0].text))).toContain('名稱,每份克數,本包裝份數');
   await page.fill('#add-lb-pastetext', '```csv\n名稱,每份克數,本包裝份數,熱量(kcal),千焦耳(kJ),蛋白質(g),脂肪(g),碳水(g),糖(g),鈉(mg)\n燕麥片,30,10,115,,3.5,2,20,1,45\n```');
   await page.click('[data-lb-pasteread=add]');
-  await expect(page.locator('#add-lb-g')).toHaveValue('30');
+  await expect(page.locator('#add-lb-g')).toHaveValue('100');   // 換成每 100 克，吃了幾克就照比例
+  await expect(page.locator('#add-lb-eat')).toHaveValue('30');
   await expect(page.locator('#foodKcalInput')).toHaveValue('115');
   await expect(page.locator('#foodNameInput')).toHaveValue('燕麥片');
   await expect(page.locator('#add-lb-paste')).toBeHidden();

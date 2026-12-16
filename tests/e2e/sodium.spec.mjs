@@ -89,7 +89,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR
 const gem = (obj) => ({ status: 200, contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] } }] }) });
 const withKey = (page) => page.addInitScript(() => { if (!localStorage.getItem('diet_tracker_v2')) localStorage.setItem('diet_tracker_v2', JSON.stringify({ meta: { welcomed: true, ai: { key: 'k' } } })); });
 for (const serving of [30, null]) {
-  test('AI 讀營養標示（' + (serving ? '有' : '沒寫') + '每份克數）：糖、鈉填進營養素欄位、看得到，吃 2 份也跟著換算', async ({ page }) => {
+  test('AI 讀營養標示（' + (serving ? '有每份克數：照克數算，吃 60 克' : '沒寫克數：只能照份數，吃 2 份') + '）：糖、鈉填進營養素欄位、看得到，跟著換算', async ({ page }) => {
     await page.route('https://generativelanguage.googleapis.com/**', (r) => r.fulfill(gem({ found: true, name: '餅乾', serving_g: serving, kcal: 132, protein: 2.7, fat: 4.8, carbs: 19.6, sugar: 1.2, sodium_mg: 150 })));
     await withKey(page);
     await openApp(page);
@@ -99,7 +99,13 @@ for (const serving of [30, null]) {
     await expect(page.locator('#add-sugar')).toHaveValue('1.2');
     await expect(page.locator('#add-na')).toHaveValue('150');
     await expect(page.locator('#add-sugar')).toBeVisible();
-    await page.click('[data-portion="2"]');
+    if (serving) {
+      await expect(page.locator('#portionWrap')).toBeHidden();   // 有克數：不用選份數
+      await page.fill('#add-lb-eat', '60');
+    } else {
+      await expect(page.locator('#portionWrap')).toBeVisible();   // 標示沒有克數：只能照份數
+      await page.click('[data-portion="2"]');
+    }
     await page.click('[form=addFoodForm][type=submit]');
     await expect(page.locator('#scr-manual')).toBeHidden();
     const d = await page.evaluate(() => window.__dietApp.ui.date);

@@ -16,7 +16,7 @@ import { renderEst, renderLookup, resetPhotoQuick } from './photo-log.js';
 import { foodFilter, foodMode, moveTarget, pickedPacks, renderMove, setFoodFilter, setFoodMode, setMoveTarget } from './my-foods.js';
 import { renderPhotoWall, renderTrends, setWallMonday, wallMonday } from './trends.js';
 import { renderBadges, renderWeekly } from './buddy.js';
-import { aiKey, renderAiKey, resetAi, setBox, swapScreen } from './ai-scan.js';
+import { renderAiKey, resetAi, setBox, swapScreen } from './ai-scan.js';
 import { calcDraft, checkLatest, fillTargetFields, initCalc, renderAbout, renderCalc, renderFeatures, renderMealEx, renderProfileScreen, renderSettings } from './settings.js';
 import { adviceDraft, hasLocalData, renderAdviceDraft, renderAdviceScreen, renderBackupInfo, setAdviceDraft } from './report-page.js';
 import { cloudRun, renderCloud } from './cloud-sync.js';
@@ -170,8 +170,8 @@ export function goToCloudSection() {
 // 桌面捷徑（manifest 的 shortcuts，Android 長按 App 圖示）與網址參數 ?go=water：直接打開那一頁
 export const GO_SCREENS = {
   quick: 'scr-food', photo: 'scr-photo', water: 'scr-water', weight: 'scr-weight', sleep: 'scr-sleep',
-  food: 'scr-food', manual: 'scr-manual', est: 'scr-est', exercise: 'scr-exercise', note: 'scr-note',
-  ai: 'scr-ai', weekly: 'scr-weekly', bodycomp: 'scr-bodycomp'
+  food: 'scr-food', manual: 'scr-manual', est: 'scr-photo', exercise: 'scr-exercise', note: 'scr-note',
+  ai: 'scr-photo', weekly: 'scr-weekly', bodycomp: 'scr-bodycomp'
 };
 export function openFromUrl() {
   const params = new URLSearchParams(location.search);
@@ -181,7 +181,7 @@ export function openFromUrl() {
   params.delete('go');
   history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
   const id = GO_SCREENS[go];
-  if (!id || (go === 'ai' && !aiKey())) return;
+  if (!id) return;
   ui.date = todayStr();
   renderAll();
   if (id === 'scr-food') setFoodMode(go === 'quick' ? 'mine' : 'all');   // 舊捷徑「常吃的」＝我的食物

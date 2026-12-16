@@ -152,10 +152,8 @@
         <h2 class="sec-title">記錄吃的</h2>
         <div class="grid grid-cols-2 gap-3">
           <button type="button" data-food-open="mine" class="tile"><span class="tile-ic">⭐</span><span class="tile-t">我的食物</span><span class="tile-s">選一樣，或掃包裝條碼</span></button>
-          <button type="button" data-screen="scr-photo" class="tile"><span class="tile-ic">📷</span><span class="tile-t">拍照記</span><span class="tile-s">找不到、不知道熱量：先拍，之後再查</span></button>
-          <button type="button" data-screen="scr-est" class="tile"><span class="tile-ic">✋</span><span class="tile-t">估份量</span><span class="tile-s">自助餐、家常菜</span></button>
           <button type="button" data-screen="scr-manual" class="tile"><span class="tile-ic">✏️</span><span class="tile-t">自己輸入</span><span class="tile-s">知道熱量時用</span></button>
-          <button type="button" id="aiTile" data-screen="scr-ai" class="tile col-span-2 tile-wide hidden"><span class="tile-ic">🤖</span><span class="min-w-0"><span class="tile-t block">AI 幫我認</span><span class="tile-s block">拍一張或說一句，AI 拆成一樣一樣</span></span></button>
+          <button type="button" data-screen="scr-photo" class="tile col-span-2 tile-wide"><span class="tile-ic">📷</span><span class="min-w-0"><span class="tile-t block">拍照記</span><span class="tile-s block">先拍、先存，再選 AI 算、用手估，或之後再查</span></span></button>
           <button type="button" data-food-open="all" class="tile col-span-2 tile-wide"><span class="tile-ic">🔍</span><span class="min-w-0"><span class="tile-t block">查食物・秤克數</span><span class="tile-s block">輸入名稱和克數，算出蛋白質等營養素</span></span></button>
           <button type="button" id="lookupTile" data-screen="scr-lookup" class="tile col-span-2 tile-wide hidden" style="background:#fffbeb;border-color:#fcd34d"><span class="tile-ic">🔎</span><span class="min-w-0"><span id="lookupTileT" class="tile-t block">還有待查的記錄</span><span class="tile-s block">一筆一筆補，或整份給 AI／營養師填</span></span></button>
         </div>
@@ -583,9 +581,9 @@
     <div class="scr-foot"><button type="button" id="gramsSaveBtn" class="btn-primary btn-xl w-full">加入這一餐</button></div>
   </div>
 
-  <!-- 拍照記 -->
+  <!-- 拍照記：第 1 步拍照、寫一句 → 先存成待查；第 2 步（scr-pendcalc）選怎麼算 -->
   <div id="scr-photo" class="screen hidden" role="dialog" aria-label="拍照記">
-    <div class="scr-head"><button type="button" data-back class="scr-back">‹ 返回</button><h2>📷 拍照記・待查</h2></div>
+    <div class="scr-head"><button type="button" data-back class="scr-back">‹ 返回</button><h2>📷 拍照記</h2></div>
     <div class="scr-body">
       <div><div class="scr-label">哪一餐？</div><div class="meal-picker"></div></div>
       <input id="photoQuickInput" type="file" accept="image/*" capture="environment" class="hidden" />
@@ -593,35 +591,58 @@
         <span class="text-5xl">📷</span><span>按這裡拍照</span><span class="text-sm font-normal text-stone-500">也可以選手機裡的照片</span>
       </button>
       <div id="pq-photos" class="photo-strip hidden"></div>
-      <label class="block"><span class="scr-label">吃了什麼？（可以不填）</span><input id="photoQuickName" type="text" class="field" placeholder="例如：雞腿便當、不知名炸物" /></label>
-      <div class="rounded-2xl bg-white border border-stone-200 p-3 space-y-3">
-        <div class="scr-label mb-0">大概多大？用手比比看（可以不選）</div>
-        <div id="pqRefs" class="grid grid-cols-3 gap-2"></div>
-        <div id="pqAmts" class="grid grid-cols-4 gap-2"></div>
-        <label class="lb-line text-lg text-stone-700">其他：<input id="pqAmtOther" type="number" inputmode="decimal" min="0" max="20" step="any" placeholder="個" class="field tabular-nums text-center" style="width:6rem" /> 個</label>
-        <div class="flex items-center gap-3 flex-wrap text-lg text-stone-700">
-          <span class="font-semibold">數量</span>
-          <button type="button" id="pqMinus" class="toggle-btn" style="width:3.25rem" aria-label="少一個">−</button>
-          <span id="pqN" class="text-2xl font-bold tabular-nums w-10 text-center">1</span>
-          <button type="button" id="pqPlus" class="toggle-btn" style="width:3.25rem" aria-label="多一個">＋</button>
-          <span class="text-base text-stone-500">（拿了幾份這麼大的）</span>
-        </div>
-      </div>
-      <div class="rounded-2xl bg-white border border-stone-200 p-3 space-y-2">
-        <div class="scr-label mb-0">是哪一類？（選了會先粗估熱量）</div>
-        <div id="pqCats" class="grid grid-cols-2 gap-2"></div>
-        <p id="pqEst" class="hidden rounded-xl bg-amber-50 text-amber-900 p-3 text-base leading-relaxed"></p>
-      </div>
-      <label class="block"><span class="scr-label">知道熱量就填 kcal（不知道就空著）</span><input id="photoQuickKcal" type="number" inputmode="numeric" min="0" max="5000" class="field tabular-nums" placeholder="之後再查" /></label>
+      <label class="block"><span class="scr-label">吃了什麼？（可以不填，也可以用說的）</span>
+        <textarea id="photoQuickName" rows="2" class="field text-lg" placeholder="例如：雞腿便當、一碗白飯和半條煎魚"></textarea>
+      </label>
+      <button type="button" id="pqMicBtn" class="hidden btn-secondary w-full">🎤 按一下開始說話</button>
+      <p class="text-base text-stone-600 leading-relaxed">按「存起來」會先記成<b>待查</b>，照片不會不見；下一步再選用 AI 算、用手估，或之後再查。</p>
     </div>
-    <div class="scr-foot"><button type="button" id="photoQuickSave" class="btn-primary btn-xl w-full">儲存</button></div>
+    <div class="scr-foot"><button type="button" id="photoQuickSave" class="btn-primary btn-xl w-full">存起來，下一步</button></div>
+  </div>
+
+  <!-- 拍照記第 2 步／待查清單點一筆：這一筆怎麼算 -->
+  <div id="scr-pendcalc" class="screen hidden" role="dialog" aria-label="這一筆怎麼算">
+    <div class="scr-head"><button type="button" data-back class="scr-back">‹ 返回</button><h2>這一筆怎麼算熱量？</h2></div>
+    <div class="scr-body">
+      <div id="pcEntry" class="pick-row"></div>
+      <div id="pcChoices" class="space-y-3">
+        <button type="button" id="pcAiBtn" class="tile tile-wide w-full"><span class="tile-ic">🤖</span><span class="min-w-0 text-left"><span class="tile-t block">AI 幫我算</span><span class="tile-s block">照片和描述交給 AI，拆成一樣一樣</span></span></button>
+        <button type="button" id="pcHandBtn" class="tile tile-wide w-full"><span class="tile-ic">✋</span><span class="min-w-0 text-left"><span class="tile-t block">我用手估</span><span class="tile-s block">用手比大小，或數幾份（自助餐、家常菜）</span></span></button>
+        <button type="button" id="pcKnowBtn" class="tile tile-wide w-full"><span class="tile-ic">✏️</span><span class="min-w-0 text-left"><span class="tile-t block">我知道熱量</span><span class="tile-s block">自己填，或照營養標示算</span></span></button>
+        <button type="button" id="pcLaterBtn" class="tile tile-wide w-full"><span class="tile-ic">⏭</span><span class="min-w-0 text-left"><span class="tile-t block">之後再查</span><span class="tile-s block">留在待查清單，之後一次給 AI 或營養師補</span></span></button>
+        <p id="pcAiHint" class="hidden text-base text-stone-500 leading-relaxed">想用 AI 算：到右上 ⚙️ 設定 →「AI 辨識」打開。</p>
+      </div>
+      <div id="pcHand" class="hidden space-y-3">
+        <div class="rounded-2xl bg-white border border-stone-200 p-3 space-y-3">
+          <div class="scr-label mb-0">大概多大？用手比比看</div>
+          <div id="pqRefs" class="grid grid-cols-3 gap-2"></div>
+          <div id="pqAmts" class="grid grid-cols-4 gap-2"></div>
+          <label class="lb-line text-lg text-stone-700">其他：<input id="pqAmtOther" type="number" inputmode="decimal" min="0" max="20" step="any" placeholder="個" class="field tabular-nums text-center" style="width:6rem" /> 個</label>
+          <div class="flex items-center gap-3 flex-wrap text-lg text-stone-700">
+            <span class="font-semibold">數量</span>
+            <button type="button" id="pqMinus" class="toggle-btn" style="width:3.25rem" aria-label="少一個">−</button>
+            <span id="pqN" class="text-2xl font-bold tabular-nums w-10 text-center">1</span>
+            <button type="button" id="pqPlus" class="toggle-btn" style="width:3.25rem" aria-label="多一個">＋</button>
+            <span class="text-base text-stone-500">（拿了幾份這麼大的）</span>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-white border border-stone-200 p-3 space-y-2">
+          <div class="scr-label mb-0">是哪一類？</div>
+          <div id="pqCats" class="grid grid-cols-2 gap-2"></div>
+          <p id="pqEst" class="hidden rounded-xl bg-amber-50 text-amber-900 p-3 text-base leading-relaxed"></p>
+        </div>
+        <button type="button" id="pcHandSave" class="btn-primary btn-xl w-full">用這個粗估</button>
+        <button type="button" id="pcEstBtn" class="btn-secondary w-full">🍱 自助餐、家常菜：改成數幾份</button>
+        <button type="button" id="pcBackBtn" class="text-base text-emerald-700 underline py-1">‹ 換別的方法</button>
+      </div>
+    </div>
   </div>
 
   <!-- 待查清單：一筆一筆補，或匯出待查表給 AI／營養師填，再回填 -->
   <div id="scr-lookup" class="screen hidden" role="dialog" aria-label="待查清單">
     <div class="scr-head"><button type="button" data-back class="scr-back">‹ 返回</button><h2>🔎 待查清單</h2></div>
     <div class="scr-body">
-      <p class="text-base text-stone-600 leading-relaxed">還不知道正確熱量的記錄（拍照待查、粗估的）。點一筆就能修改；也可以整份匯出，給 AI 或營養師填好再匯入。</p>
+      <p class="text-base text-stone-600 leading-relaxed">還不知道正確熱量的記錄（拍照待查、粗估的）。點一筆可以選用 AI 算、用手估或自己填；也可以整份匯出，給 AI 或營養師填好再匯入。</p>
       <div id="lookupList" class="space-y-2"></div>
       <div class="rounded-2xl bg-white border border-stone-200 p-3 space-y-3">
         <div class="text-lg font-bold text-stone-800">一次補完</div>

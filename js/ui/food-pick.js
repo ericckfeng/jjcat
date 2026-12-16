@@ -224,15 +224,21 @@ export function renderFoodCart() {
     ${foodCart.length > 1 ? '<button type="button" data-cart-combo class="btn-secondary w-full">🍱 這幾樣存成套餐</button>' : ''}`;
   $('foodCartSaveBtn').textContent = '記到' + MEAL_META[ui.meal].label + '（' + foodCart.length + ' 樣）';
 }
+// 拍照記的待查交給 AI 算、放進購物車的：{ date, id, keys }。記下來時第一樣換掉那一筆待查（保留照片），
+// 其他的加在後面；購物車裡已經沒有這幾樣（拿掉、不要了）就照一般的記法，待查留著
+export let cartReplace = null;
+export function setCartReplace(v) { cartReplace = v; return v; }
 export function saveFoodCart() {
   if (!foodCart.length) return;
   const items = foodCart;
+  const replace = cartReplace && items.some(c => cartReplace.keys.includes(c.key)) ? cartReplace : null;
   foodCart = [];
-  saveGroup(items);
+  cartReplace = null;
+  saveGroup(items, replace);
   renderFoodCart();
 }
 // 一次記好幾樣到目前這一餐（查食物的購物車、舊的吃到飽速記）：每樣一筆，2 樣以上用 groupId 標成同一組
-export function saveGroup(items) {
+export function saveGroup(items, replace = null) {
   const meal = ui.meal;
   const date = ui.date;
   const groupId = items.length > 1 ? uid('grp') : null;
@@ -250,15 +256,29 @@ export function saveGroup(items) {
     return it;
   });
   photos.forEach(([id, photo]) => savePhoto(id, photo));
-  (state.logs[date] || (state.logs[date] = [])).push(...added);
+  const list = state.logs[date] || (state.logs[date] = []);
+  // 換掉待查的那一筆：沿用它的 id、照片、時間（吃的時間），其他的加在後面
+  const at = replace && replace.date === date ? list.findIndex(it => it.id === replace.id) : -1;
+  const orig = at >= 0 ? list[at] : null;
+  if (orig) {
+    const keep = { id: orig.id, hasPhoto: orig.hasPhoto, time: orig.time };
+    if (orig.photoKey) keep.photoKey = orig.photoKey;
+    if (orig.morePhotos) keep.morePhotos = orig.morePhotos;
+    if (orig.backfill) keep.backfill = true;
+    Object.assign(added[0], keep);
+    added.forEach(a => { a.time = orig.time; });
+    list.splice(at, 1, added[0], ...added.slice(1));
+  } else list.push(...added);
   persist();
   renderAll();
   const total = sumNutr(added).kcal;
   const hint = gapHint(meal);
   showToast('已記到' + MEAL_META[meal].label + '：' + added.length + ' 樣、' + total + ' kcal' + hint, '復原', () => {
     const ids = new Set(added.map(a => a.id));
-    state.logs[date] = (state.logs[date] || []).filter(it => !ids.has(it.id));
-    added.forEach(a => tombstone('e:' + a.id));
+    const rest = (state.logs[date] || []).filter(it => !ids.has(it.id));
+    added.forEach(a => { if (!orig || a.id !== orig.id) tombstone('e:' + a.id); });
+    if (orig) { const i = Math.min(at, rest.length); rest.splice(i, 0, { ...orig, updatedAt: now() }); }   // 待查的那一筆放回去
+    state.logs[date] = rest;
     persist();
     renderAll();
   }, hint ? 8000 : 0);
@@ -269,7 +289,7 @@ export function askUnsavedCart() {
   if (!foodCart.length) return;
   const label = MEAL_META[ui.meal].label;
   openConfirm('還有 ' + foodCart.length + ' 樣還沒記', foodCart.map(c => c.entry.name).join('、') + '。要記到' + label + '嗎？',
-    saveFoodCart, '記到' + label, () => { foodCart = []; renderFoodCart(); }, '不要了');
+    saveFoodCart, '記到' + label, () => { foodCart = []; cartReplace = null; renderFoodCart(); }, '不要了');
 }
 /* ---------------- 掃商品條碼 ---------------- */
 // 查的順序：我的食物 → 食物資料庫 → Open Food Facts（只送條碼號碼）→ 查不到：照包裝填，存成我的食物並記下條碼

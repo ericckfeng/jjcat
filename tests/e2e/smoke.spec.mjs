@@ -18,7 +18,12 @@ test('記錄吃的、身體、睡眠，並產生報告', async ({ page }) => {
   await page.click('[data-portion="2"]');
   await page.click('#scr-manual .scr-foot button');
 
-  await page.click('[data-screen=scr-est]');
+  // 估份量併進拍照記：寫一句 → 存起來 → 我用手估 → 數幾份
+  await page.click('[data-screen=scr-photo]');
+  await page.fill('#photoQuickName', '家常菜');
+  await page.click('#photoQuickSave');
+  await page.click('#pcHandBtn');
+  await page.click('#pcEstBtn');
   for (const id of ['grain', 'grain', 'protMid', 'veg']) await page.click(`[data-est=${id}]`);
   await page.click('#applyEstimateBtn');
 

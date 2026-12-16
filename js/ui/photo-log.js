@@ -6,11 +6,11 @@ import { customFoodFromForm } from '../myfoods.js';
 import { HAND_REFS, AMOUNTS, amountText, LOOKUP_CATS, estimateLookup, sizeText, cleanAmount, lookupCat, buildLookupCsv, AI_LOOKUP_PROMPT, readFilledCsv, lookupMyFoodForm } from '../lookup.js';
 import { partyTemplate, partyEntries, startCounts, partyTotals } from '../party.js';
 import { $, addDays, addEntry, cleanEx, deletePhoto, esc, fmt, fmtMD, getPhoto, hydratePhotos, now, num, openConfirm, persist, persistLocal, r1, showError, showToast, state, toDateStr, todayStr, tombstone, ui, uid } from './core.js';
-import { closeScreen } from './screens.js';
+import { closeScreen, openScreen } from './screens.js';
 import { entryPhotos, formPhotos, morePhotoKeys, openEditModal, renderAll, renderPhotoStrip } from './today.js';
-import { saveGroup } from './food-pick.js';
+import { afterClose, saveGroup } from './food-pick.js';
 import { customFoods } from './my-foods.js';
-import { setBox } from './ai-scan.js';
+import { SpeechRec, aiKey, aiPasteOn, setBox, startAiFor } from './ai-scan.js';
 import { mealGapHTML } from './settings.js';
 /* 拍照記 */
 /* ---------------- 拍照記・待查 ---------------- */
@@ -18,10 +18,7 @@ import { mealGapHTML } from './settings.js';
 export const pq = { ref: null, amt: null, n: 1, cat: null };
 export function resetPhotoQuick() {
   formPhotos.pq = [];
-  Object.assign(pq, { ref: null, amt: null, n: 1, cat: null });
   $('photoQuickName').value = '';
-  $('photoQuickKcal').value = '';
-  $('pqAmtOther').value = '';
   renderPhotoQuick();
 }
 export function pqLookup() {
@@ -37,6 +34,9 @@ export function renderPhotoQuick() {
   const has = formPhotos.pq.length > 0;
   $('pq-photos').classList.toggle('hidden', !has);
   $('photoQuickShoot').classList.toggle('hidden', has);
+}
+// 我用手估：用手比大小＋數量＋類別 → 粗估
+export function renderHand() {
   $('pqRefs').innerHTML = HAND_REFS.map(r => `<button type="button" data-pq-ref="${r.id}" class="toggle-btn ref-btn${pq.ref === r.id ? ' is-active' : ''}"><span class="ref-ic">${r.icon}</span><span>${r.label}</span><span class="ref-hint">${r.hint}</span></button>`).join('');
   $('pqAmts').innerHTML = AMOUNTS.map(a => `<button type="button" data-pq-amt="${a.v}" class="toggle-btn${pq.amt && Math.abs(pq.amt - a.v) < 0.001 ? ' is-active' : ''}">${a.t}</button>`).join('');
   $('pqN').textContent = amountText(pq.n);
@@ -46,8 +46,45 @@ export function renderPhotoQuick() {
   const box = $('pqEst');
   box.classList.toggle('hidden', !est && !pq.cat);
   box.textContent = est
-    ? '粗估約 ' + est.kcal + ' 大卡（' + sizeText(pqLookup()) + '）。會標成「待查」，之後再查正確的。'
+    ? '粗估約 ' + est.kcal + ' 大卡（' + sizeText(pqLookup()) + '）。還是會標成「待查」，之後可以再查正確的。'
     : pq.cat ? '再選「多大」，就能先粗估熱量。' : '';
+}
+/* ---------------- 這一筆怎麼算（拍照記第 2 步、待查清單點一筆） ---------------- */
+// 記錄已經存成待查了（照片不會不見），這裡只是選怎麼把熱量補上：AI 算、用手估、我知道熱量、之後再查
+export let calcTarget = null;   // { date, id }
+export let estTarget = null;    // 從這裡去「數幾份」：存的時候改這一筆，不另外新增
+export const AUTO_NAME = /拍照待查$|^待查・/;   // 自動取的名字（不是使用者寫的）
+export const calcEntry = () => (calcTarget ? findEntry(calcTarget.id) : null);
+export function openPendCalc(date, id) {
+  calcTarget = { date, id };
+  openScreen('scr-pendcalc');
+  renderPendCalc();
+}
+export function renderPendCalc() {
+  const hit = calcEntry();
+  if (!hit) return;
+  const { date, it } = hit;
+  const status = it.pending ? (it.kcal ? '目前估 ' + it.kcal + ' 大卡・待查' : '待查') : it.kcal + ' 大卡';
+  $('pcEntry').innerHTML = `${it.hasPhoto ? `<img data-photo-id="${esc(it.id)}" alt="" class="w-16 h-16 rounded-xl object-cover border border-stone-200 bg-stone-100 shrink-0" />` : ''}
+    <span class="min-w-0 flex-1 text-left"><span class="block text-lg font-semibold text-stone-900 break-words">${esc(it.name)}</span>
+    <span class="block text-base text-stone-500">${esc(fmtMD(date))} ${MEAL_META[it.meal].label}・${status}</span></span>`;
+  hydratePhotos($('pcEntry'));
+  const ai = Boolean(aiKey()) || aiPasteOn();
+  $('pcAiBtn').classList.toggle('hidden', !ai);
+  $('pcAiHint').classList.toggle('hidden', ai);
+  showHand(false);
+}
+export function showHand(on) {
+  $('pcChoices').classList.toggle('hidden', on);
+  $('pcHand').classList.toggle('hidden', !on);
+}
+// 從這一筆換到別的畫面：切到那一天、那一餐
+export function goFromCalc(fn) {
+  const hit = calcEntry();
+  if (!hit) return;
+  ui.date = hit.date;
+  ui.meal = hit.it.meal;
+  afterClose(() => { renderAll(); fn(hit); });
 }
 /* ---------------- 待查清單 ---------------- */
 export function pendingRows() {
@@ -316,46 +353,100 @@ export function rescuePartyDraft() {
 
 // 綁定事件、填入固定的畫面內容（app.js 啟動時依序呼叫）
 export function setup() {
-  $('scr-photo').addEventListener('click', (e) => {
+  $('pcHand').addEventListener('click', (e) => {
     const ref = e.target.closest('[data-pq-ref]');
-    if (ref) { const id = ref.getAttribute('data-pq-ref'); pq.ref = pq.ref === id ? null : id; if (pq.ref && !pq.amt) pq.amt = 1; renderPhotoQuick(); return; }
+    if (ref) { const id = ref.getAttribute('data-pq-ref'); pq.ref = pq.ref === id ? null : id; if (pq.ref && !pq.amt) pq.amt = 1; renderHand(); return; }
     const amt = e.target.closest('[data-pq-amt]');
-    if (amt) { pq.amt = Number(amt.getAttribute('data-pq-amt')); $('pqAmtOther').value = ''; if (!pq.ref) pq.ref = 'fist'; renderPhotoQuick(); return; }
+    if (amt) { pq.amt = Number(amt.getAttribute('data-pq-amt')); $('pqAmtOther').value = ''; if (!pq.ref) pq.ref = 'fist'; renderHand(); return; }
     const cat = e.target.closest('[data-pq-cat]');
-    if (cat) { pq.cat = cat.getAttribute('data-pq-cat') || null; renderPhotoQuick(); }
+    if (cat) { pq.cat = cat.getAttribute('data-pq-cat') || null; renderHand(); }
   });
   $('pqAmtOther').addEventListener('input', (e) => {
     const v = cleanAmount(e.target.value);
     if (v) { pq.amt = v; if (!pq.ref) pq.ref = 'fist'; }
-    renderPhotoQuick();
+    renderHand();
   });
-  $('pqMinus').addEventListener('click', () => { pq.n = Math.max(1, pq.n - 1); renderPhotoQuick(); });
-  $('pqPlus').addEventListener('click', () => { pq.n = Math.min(20, pq.n + 1); renderPhotoQuick(); });
+  $('pqMinus').addEventListener('click', () => { pq.n = Math.max(1, pq.n - 1); renderHand(); });
+  $('pqPlus').addEventListener('click', () => { pq.n = Math.min(20, pq.n + 1); renderHand(); });
   $('photoQuickShoot').addEventListener('click', () => $('photoQuickInput').click());
   $('photoQuickSave').addEventListener('click', async () => {
-    const name = $('photoQuickName').value.trim();
-    const kcal = num($('photoQuickKcal').value);
+    const name = $('photoQuickName').value.trim().replace(/\s+/g, ' ').slice(0, 40);
     const photos = formPhotos.pq.map(p => p.src);
-    const lk = pqLookup();
-    if (!photos.length && !name && kcal == null && !lk) { showError('請先拍照，或寫下吃了什麼'); return; }
-    const est = kcal == null ? estimateLookup(lk) : null;
-    const cat = lk && lookupCat(lk.cat);
-    await addEntry({
-      name: name || (cat ? '待查・' + cat.label : MEAL_META[ui.meal].label + '拍照待查'),
-      nutr: est || { kcal: kcal || 0 }, meal: ui.meal,
-      photo: photos[0] || null, morePhotos: photos.slice(1), pending: kcal == null,
-      extra: lk ? { lookup: lk } : null
+    if (!photos.length && !name) { showError('請先拍照，或寫下吃了什麼'); return; }
+    const date = ui.date;
+    const it = await addEntry({
+      name: name || MEAL_META[ui.meal].label + '拍照待查', nutr: { kcal: 0 }, meal: ui.meal,
+      photo: photos[0] || null, morePhotos: photos.slice(1), pending: true, quiet: true
     });
     resetPhotoQuick();
+    afterClose(() => openPendCalc(date, it.id));
+  });
+  if (SpeechRec) {
+    $('pqMicBtn').classList.remove('hidden');
+    let rec = null;
+    $('pqMicBtn').addEventListener('click', () => {
+      if (rec) { rec.stop(); return; }
+      rec = new SpeechRec();
+      rec.lang = 'zh-TW';
+      rec.interimResults = false;
+      rec.onresult = (ev) => {
+        const said = Array.from(ev.results).map(r => r[0].transcript).join('');
+        $('photoQuickName').value = ($('photoQuickName').value ? $('photoQuickName').value + '、' : '') + said;
+      };
+      rec.onend = () => { rec = null; $('pqMicBtn').textContent = '🎤 按一下開始說話'; };
+      rec.onerror = () => { rec = null; $('pqMicBtn').textContent = '🎤 按一下開始說話'; };
+      $('pqMicBtn').textContent = '⏹ 說完了，按這裡';
+      rec.start();
+    });
+  }
+  // 這一筆怎麼算
+  $('pcAiBtn').addEventListener('click', async () => {
+    const hit = calcEntry();
+    if (!hit) return;
+    const photo = hit.it.hasPhoto ? await getPhoto(hit.it.id) : null;
+    const text = AUTO_NAME.test(hit.it.name) ? '' : hit.it.name;
+    goFromCalc(() => { openScreen('scr-ai'); startAiFor({ date: hit.date, id: hit.it.id }, photo, text); });
+  });
+  $('pcHandBtn').addEventListener('click', () => {
+    const hit = calcEntry();
+    Object.assign(pq, { ref: null, amt: null, n: 1, cat: null }, (hit && hit.it.lookup) || {});
+    $('pqAmtOther').value = '';
+    renderHand();
+    showHand(true);
+  });
+  $('pcBackBtn').addEventListener('click', () => showHand(false));
+  $('pcHandSave').addEventListener('click', () => {
+    const hit = calcEntry();
+    if (!hit) return;
+    const lk = pqLookup();
+    const est = estimateLookup(lk);
+    if (!est) { showError('請選「多大」和「是哪一類」，才能粗估'); return; }
+    const { it } = hit;
+    Object.assign(it, { kcal: est.kcal, p: est.p, c: est.c, f: est.f, ex: cleanEx(est.ex), lookup: lk, multiplier: 1, pending: true, updatedAt: now() });
+    if (AUTO_NAME.test(it.name)) it.name = '待查・' + lookupCat(lk.cat).label;
+    persist();
+    renderAll();
     closeScreen();
+    showToast('已粗估約 ' + est.kcal + ' 大卡，還是標成「待查」，之後可以再修正');
+  });
+  $('pcEstBtn').addEventListener('click', () => {
+    estTarget = calcTarget;
+    goFromCalc(({ it }) => {
+      estCounts = {};
+      openScreen('scr-est');
+      $('estName').value = AUTO_NAME.test(it.name) ? '' : it.name;
+    });
+  });
+  $('pcKnowBtn').addEventListener('click', () => goFromCalc(({ it }) => openEditModal(it.id)));
+  $('pcLaterBtn').addEventListener('click', () => {
+    closeScreen();
+    showToast('留在待查清單了，之後可以一次給 AI 或營養師補');
   });
   $('lookupList').addEventListener('click', (e) => {
     const b = e.target.closest('[data-lookup-edit]');
     if (!b) return;
     const [date, id] = b.getAttribute('data-lookup-edit').split('|');
-    ui.date = date;
-    renderAll();
-    openEditModal(id);
+    openPendCalc(date, id);
   });
   $('lookupExportBtn').addEventListener('click', async () => {
     const files = await lookupFiles();
@@ -435,7 +526,16 @@ export function setup() {
       const names = EST_PARTS.filter(p => estCounts[p.id]).map(p => p.title.replace(/^\S+\s/, '') + (estCounts[p.id] > 1 ? '×' + estCounts[p.id] : ''));
       name = '自選組合（' + names.slice(0, 3).join('、') + (names.length > 3 ? '…' : '') + '）';
     }
-    await addEntry({ name, nutr: t, meal: ui.meal });
+    const hit = estTarget && findEntry(estTarget.id);
+    estTarget = null;
+    if (hit) {
+      Object.assign(hit.it, { name: $('estName').value.trim() ? name : AUTO_NAME.test(hit.it.name) ? name : hit.it.name,
+        kcal: t.kcal, p: t.p, c: t.c, f: t.f, ex: t.ex, multiplier: 1, pending: false, updatedAt: now() });
+      delete hit.it.lookup;
+      persist();
+      renderAll();
+      showToast('已更新「' + hit.it.name + '」' + t.kcal + ' 大卡');
+    } else await addEntry({ name, nutr: t, meal: ui.meal });
     estCounts = {};
     $('estName').value = '';
     renderEst();

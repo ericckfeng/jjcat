@@ -382,7 +382,8 @@ export function writeNutrFields(prefix, src) {
   EX_KEYS.forEach(k => { $(prefix + '-ex-' + k).value = src && src.ex && src.ex[k] ? src.ex[k] : ''; });
 }
 /* ---------------- 新增／刪除記錄 ---------------- */
-export async function addEntry({ name, nutr, mult = 1, meal, photo = null, morePhotos = [], pending = false, saveMine = false, extra = null }) {
+// quiet：不顯示「已加入」（拍照記先存成待查，馬上接著選怎麼算）；回傳新的記錄
+export async function addEntry({ name, nutr, mult = 1, meal, photo = null, morePhotos = [], pending = false, saveMine = false, extra = null, quiet = false }) {
   const s = scaleNutr(nutr, mult);
   const it = {
     id: uid('item'), name: name.trim(), kcal: s.kcal, multiplier: mult, meal, time: nowTime(),
@@ -402,8 +403,9 @@ export async function addEntry({ name, nutr, mult = 1, meal, photo = null, moreP
   persist();
   renderAll();
   const hint = gapHint(it.meal);
-  showToast('已加入「' + it.name + '」(' + it.kcal + ' kcal)' + mineNote + hint, null, null, hint || mineNote ? 6000 : 0);
+  if (!quiet) showToast('已加入「' + it.name + '」(' + it.kcal + ' kcal)' + mineNote + hint, null, null, hint || mineNote ? 6000 : 0);
   askWhen([it]);
+  return it;
 }
 export async function deleteEntry(id) {
   const list = state.logs[ui.date] || [];

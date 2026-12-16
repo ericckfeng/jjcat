@@ -6,7 +6,7 @@ import { callGemini, PING_REQUEST, CHECK_KCAL, runAiCheck, checkReport, normaliz
 import { $, KCAL_FIELD, compressImage, esc, now, persistLocal, showError, showToast, state, todayStr, ui, uid, writeNutrFields } from './core.js';
 import { closeScreen, openScreen } from './screens.js';
 import { formPhotos, renderAll } from './today.js';
-import { afterClose, cartEntryFor, densityBadge, foodCart, glutinousBadge } from './food-pick.js';
+import { afterClose, cartEntryFor, densityBadge, foodCart, glutinousBadge, setCartReplace } from './food-pick.js';
 import { renderPhotoQuick } from './photo-log.js';
 import { APP_VERSION } from './settings.js';
 import { addLabelByAi, applyLabelCalc, fillLabelCalc, labelPhotoText, setAddLabelByAi } from './label-calc.js';
@@ -38,7 +38,6 @@ export function setBox(id, tone, text) {
 export const aiPasteOn = () => Boolean(state.meta.aiPaste);
 export function renderAiUi() {
   const on = Boolean(aiKey());
-  $('aiTile').classList.toggle('hidden', !on && !aiPasteOn());
   document.querySelectorAll('[data-lb-photo]').forEach(b => { b.textContent = labelPhotoText(); });
   $('aiStatusText').textContent = on ? '已開啟（Key 只存在這支手機）' : aiPasteOn() ? '用自己的 AI App（複製貼上）' : '關閉・用自己的免費 Google API Key';
   $('aiGoBtn').textContent = on ? '請 AI 幫我認' : '📤 傳給我的 AI App';
@@ -103,13 +102,24 @@ export function checkLabelImage() {
 export let aiCheckText = '';
 // AI 幫我認：拍照或一句話 → 品項清單 → 勾選 → 放進購物車
 export const aiDraft = { photo: null, items: null, checked: new Set(), source: null };
+// 從拍照記（這一筆怎麼算）來的：{ date, id }，AI 的結果記下來時換掉那一筆待查
+export let aiReplace = null;
 export function resetAi() {
   aiDraft.photo = null; aiDraft.items = null; aiDraft.checked = new Set();
+  aiReplace = null;
   $('aiText').value = '';
   $('aiPhotoInput').value = '';
   renderAiPhoto();
   renderAiResults();
   setBox('aiStatus', null, '');
+}
+// 拍照記存好的那一筆：帶照片和描述過來；有 Key 就直接開始認
+export function startAiFor(target, photo, text) {
+  aiReplace = target;
+  aiDraft.photo = photo;
+  $('aiText').value = text || '';
+  renderAiPhoto();
+  if (aiKey() && (photo || text)) $('aiGoBtn').click();
 }
 export function renderAiPhoto() {
   $('aiPhotoWrap').classList.toggle('hidden', !aiDraft.photo);
@@ -289,10 +299,10 @@ export function setup() {
       if (!out.items.length) setBox('aiStatus', 'err', 'AI 沒有認出食物。' + (out.note ? out.note : '請換個角度再拍，或用說的。'));
       else setBox('aiStatus', 'info', '不對的可以取消打勾。' + (out.note ? out.note : '') + skippedText(out));
     } catch (e) {
-      setBox('aiStatus', 'err', aiErrorText(e));
-      // AI 不能用（次數用完、太忙、網路）：照片和描述不要白拍，直接帶到「拍照記」存成待查
+      setBox('aiStatus', 'err', aiErrorText(e) + (aiReplace ? '\n這一筆已經存成待查了，可以之後再查。' : ''));
+      // AI 不能用（次數用完、太忙、網路）：照片和描述不要白拍，直接帶到「拍照記」存成待查（從拍照記來的已經存了）
       if (['quota', 'busy', 'timeout', 'network', 'server'].includes(e && e.kind)) {
-        $('aiFallbackBtn').classList.remove('hidden');
+        if (!aiReplace) $('aiFallbackBtn').classList.remove('hidden');
         if (e.kind !== 'network') $('aiPasteFallbackBtn').classList.remove('hidden');
       }
     } finally {
@@ -325,12 +335,16 @@ export function setup() {
   $('aiAddBtn').addEventListener('click', () => {
     const picked = (aiDraft.items || []).filter((_, i) => aiDraft.checked.has(i));
     if (!picked.length) return;
+    const keys = [];
     picked.forEach((it, i) => {
       const food = aiItemToFood(it, aiDraft.source);
       const { weighed, entry } = cartEntryFor(food, it.grams, 'asis');
-      // 照片跟著第一樣存（營養師看得到這一餐的照片）
-      foodCart.push({ key: uid('c'), food, grams: it.grams, weighed, entry, photo: i === 0 ? aiDraft.photo : null });
+      const key = uid('c');
+      keys.push(key);
+      // 照片跟著第一樣存（營養師看得到這一餐的照片）；換掉待查的那一筆時，照片本來就在那一筆
+      foodCart.push({ key, food, grams: it.grams, weighed, entry, photo: i === 0 && !aiReplace ? aiDraft.photo : null });
     });
+    if (aiReplace) setCartReplace({ ...aiReplace, keys });
     showToast('已加入 ' + picked.length + ' 樣，可以改克數，再按「記到' + MEAL_META[ui.meal].label + '」');
     swapScreen('scr-food');
   });

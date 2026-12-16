@@ -199,31 +199,47 @@
 
     <section class="feature">
       <div class="shots">
-        <figure><img src="guide/13-photo.jpg" width="390" height="844" alt="拍照記" loading="lazy" /></figure>
-        <figure><img src="guide/14-lookup.jpg" width="390" height="844" alt="待查清單" loading="lazy" /></figure>
+        <figure><img src="guide/13-photo.jpg" width="390" height="844" alt="拍照記第 1 步：拍照、寫一句" loading="lazy" /><figcaption>先拍、先存</figcaption></figure>
+        <figure><img src="guide/15-pendcalc.jpg" width="390" height="844" alt="拍照記第 2 步：這一筆怎麼算熱量" loading="lazy" /><figcaption>再選怎麼算</figcaption></figure>
       </div>
       <div>
-        <h3>📷 拍照記・待查：不知道熱量，先拍起來</h3>
+        <h3>📷 拍照記：先拍、先存，再選怎麼算</h3>
         <ol class="steps">
-          <li>首頁按 <span class="key">📷 拍照記</span>，拍一張（最多 3 張）。</li>
-          <li>可以用手比大小（拳頭、手掌、大拇指 × 幾個）、選類別，App 先給一個粗估。</li>
-          <li>按 <span class="key">儲存</span>，這筆會標「待查」。</li>
+          <li>首頁按 <span class="key">📷 拍照記</span>，拍一張（最多 3 張）；可以寫一句或用說的「吃了什麼」，也可以不寫。</li>
+          <li>按 <span class="key">存起來，下一步</span>：這筆先記成「待查」，<b>照片不會不見</b>。</li>
+          <li>接著選「這一筆怎麼算熱量？」：
+            <ul>
+              <li><b>🤖 AI 幫我算</b>：照片和描述交給 AI，拆成一樣一樣（要先在 ⚙️ 設定 →「AI 辨識」打開，見下面）。</li>
+              <li><b>✋ 我用手估</b>：用手比大小（拳頭、手掌、大拇指 × 幾個）、選類別，先給粗估；自助餐、家常菜按 <b>🍱 改成數幾份</b>。</li>
+              <li><b>✏️ 我知道熱量</b>：自己填，或照營養標示算。</li>
+              <li><b>⏭ 之後再查</b>：留在待查清單。</li>
+            </ul>
+          </li>
         </ol>
-        <p>之後首頁會出現「🔎 還有 N 筆待查」：</p>
-        <ul class="steps">
-          <li>一筆一筆點進去改；或</li>
-          <li>按 <b>匯出待查表＋照片</b>，連同「給 AI 的說明」一起丟給 ChatGPT／Gemini，或傳給營養師填 → 把填好的表格貼回來、按 <span class="key">回填</span>。</li>
-          <li>回填時，查到的食物可以順便存成「我的食物」，下次吃一樣的直接選。</li>
-        </ul>
-        <div class="scene"><b class="tag">📖 情境</b>週末喝喜酒，十道菜不知道熱量：每道上桌拍一張、用手比一下吃了多少。回家把待查表和照片丟給 AI，AI 填好熱量貼回來，一次補完。</div>
+        <div class="scene"><b class="tag">📖 情境</b>同事訂的便當：拍一張、按「存起來」→「AI 幫我算」，AI 拆成「白飯、炸排骨、滷蛋、高麗菜」各多少克、多少大卡，按「記到午餐」就換掉那一筆待查。AI 今天用完了也沒關係，照片已經存了，之後再查。</div>
       </div>
     </section>
 
     <section class="feature">
-      <div class="shots"><figure><img src="guide/15-est.jpg" width="390" height="844" alt="估份量" loading="lazy" /></figure></div>
+      <div class="shots"><figure><img src="guide/14-lookup.jpg" width="390" height="844" alt="待查清單" loading="lazy" /></figure></div>
       <div>
-        <h3>✋ 估份量：自助餐、家常菜</h3>
-        <p>用營養師教的「份」來估：吃了幾份就按幾下，每個按鈕下面寫一份是多少（例如全穀主食一份＝飯 1/4 碗，所以半碗按 2 下）。熱量和六大類份數自動加總。</p>
+        <h3>🔎 待查清單：之後一次補</h3>
+        <p>首頁會出現「🔎 還有 N 筆待查」：</p>
+        <ul class="steps">
+          <li>點一筆，一樣出現「這一筆怎麼算熱量？」，選 AI、用手估或自己填；或</li>
+          <li>按 <b>匯出待查表＋照片</b>，連同「給 AI 的說明」一起丟給 ChatGPT／Gemini，或傳給營養師填 → 把填好的表格貼回來、按 <span class="key">回填</span>。</li>
+          <li>回填時，查到的食物可以順便存成「我的食物」，下次吃一樣的直接選。</li>
+        </ul>
+        <div class="scene"><b class="tag">📖 情境</b>週末喝喜酒，十道菜不知道熱量：每道上桌拍一張、按「之後再查」。回家把待查表和照片丟給 AI，AI 填好熱量貼回來，一次補完。</div>
+      </div>
+    </section>
+
+    <section class="feature">
+      <div class="shots"><figure><img src="guide/15-hand.jpg" width="390" height="844" alt="我用手估" loading="lazy" /></figure></div>
+      <div>
+        <h3>✋ 我用手估：用手比大小，或數幾份</h3>
+        <p>在「這一筆怎麼算」按 <b>我用手估</b>：用手比大小、選類別，先給粗估（還是標「待查」，之後可以再修）。</p>
+        <p>自助餐、家常菜按 <b>🍱 改成數幾份</b>，用營養師教的「份」來估：吃了幾份就按幾下（例如全穀主食一份＝飯 1/4 碗，所以半碗按 2 下），熱量和六大類份數自動加總。</p>
         <div class="scene"><b class="tag">📖 情境</b>中午自助餐：飯一碗、一隻滷雞腿、兩樣青菜各半碗。按「全穀主食」4 下、「中脂肉蛋」2～3 下（看雞腿大小）、「蔬菜」2 下 → 儲存這一餐。</div>
       </div>
     </section>
@@ -239,16 +255,15 @@
     </section>
 
     <section class="feature">
-      <div class="shots"><figure><img src="guide/17-ai.jpg" width="390" height="844" alt="AI 幫我認" loading="lazy" /></figure></div>
+      <div class="shots"><figure><img src="guide/17-ai.jpg" width="390" height="844" alt="AI 幫我算" loading="lazy" /></figure></div>
       <div>
-        <h3>🤖 AI 幫我認：拍一張，AI 拆成一樣一樣</h3>
-        <p>要先在 ⚙️ 設定 →「AI 辨識」打開。兩種方式擇一：</p>
+        <h3>🤖 AI 幫我算：設定一次就好</h3>
+        <p>在 ⚙️ 設定 →「AI 辨識」打開，兩種方式擇一；打開後「拍照記」的第 2 步就會有 <b>🤖 AI 幫我算</b>：</p>
         <ul class="steps">
-          <li><b>用自己的 AI App（不用 Key）</b>：拍照 → 按「傳給我的 AI App」→ 在 ChatGPT／Gemini 長按輸入框「貼上」、送出 → 把 AI 的回答複製貼回來。</li>
-          <li><b>Gemini API Key</b>：貼上自己的免費 Key，拍完 App 直接辨識。</li>
+          <li><b>用自己的 AI App（不用 Key）</b>：按「傳給我的 AI App」→ 在 ChatGPT／Gemini 長按輸入框「貼上」、送出 → 把 AI 的回答整段複製貼回來。AI 用表格或一行一行回答都讀得懂；沒寫克數的會列出來請你補。</li>
+          <li><b>Gemini API Key</b>：貼上自己的免費 Key，按「AI 幫我算」就直接辨識。</li>
         </ul>
-        <p>AI 估的份量可能有誤差，加入前可以改克數。照片和文字只會傳到你自己選的 AI。</p>
-        <div class="scene"><b class="tag">📖 情境</b>同事訂的便當：拍一張傳給 ChatGPT，AI 拆成「白飯、炸排骨、滷蛋、高麗菜、豆干」各多少克、多少大卡，貼回來就記好五樣。</div>
+        <p>AI 估的份量可能有誤差，記下來前可以改克數。照片和文字只會傳到你自己選的 AI。</p>
       </div>
     </section>
 

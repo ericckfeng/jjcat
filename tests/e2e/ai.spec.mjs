@@ -24,6 +24,27 @@ async function mockGemini(page, handler) {
   });
   return calls;
 }
+// 拍照記：拍照／寫一句 → 存起來（待查）→ 這一筆怎麼算 →「AI 幫我算」
+async function photoToAi(page, { meal, file, text } = {}) {
+  await page.click('[data-screen=scr-photo]');
+  if (meal) await page.click(`#scr-photo [data-meal=${meal}]`);
+  if (file) { await page.setInputFiles('#photoQuickInput', file); await expect(page.locator('#pq-photos img')).toHaveCount(1); }
+  if (text) await page.fill('#photoQuickName', text);
+  await page.click('#photoQuickSave');
+  await expect(page.locator('#scr-pendcalc')).toBeVisible();
+  await page.click('#pcAiBtn');
+  await expect(page.locator('#scr-ai')).toBeVisible();
+}
+// 這一筆怎麼算的「AI 幫我算」有沒有出現（看完關掉）
+async function aiChoiceShown(page) {
+  await page.click('[data-screen=scr-photo]');
+  await page.fill('#photoQuickName', '測試');
+  await page.click('#photoQuickSave');
+  await expect(page.locator('#scr-pendcalc')).toBeVisible();
+  const shown = await page.locator('#pcAiBtn').isVisible();
+  await closeScreens(page);
+  return shown;
+}
 async function enableAi(page) {
   await openSettings(page, '#aiSetupBtn');
   await page.fill('#aiKeyInput', KEY);
@@ -35,7 +56,8 @@ async function enableAi(page) {
 test('預設關閉：首頁沒有 AI，拍營養標示只存照片、不會連到 Gemini', async ({ page }) => {
   const calls = await mockGemini(page, () => reply({}));
   await openApp(page);
-  await expect(page.locator('#aiTile')).toBeHidden();
+  await expect(page.locator('#aiTile')).toHaveCount(0);   // 首頁沒有 AI 格子了（併進拍照記）
+  expect(await aiChoiceShown(page)).toBe(false);
   await page.click('[data-screen=scr-manual]');
   await page.click('#add-lb summary');
   await expect(page.locator('[data-lb-photo=add]')).not.toContainText('AI');
@@ -64,27 +86,25 @@ test('設定：Key 不對會說明；對的 Key 開啟，只存在本機，不�
   expect(payload).not.toContain(KEY);
   expect(payload).not.toContain('"meta"');
   await closeScreens(page);
-  await expect(page.locator('#aiTile')).toBeVisible();
+  expect(await aiChoiceShown(page)).toBe(true);
   // 關閉
   await openSettings(page, '#aiSetupBtn');
   await page.click('#aiOffBtn');
   expect((await appState(page)).meta.ai).toBeUndefined();
   await closeScreens(page);
-  await expect(page.locator('#aiTile')).toBeHidden();
+  expect(await aiChoiceShown(page)).toBe(false);
 });
 
-test('拍一餐：AI 拆成品項，取消一樣，加入購物車改克數，記到午餐（照片跟著第一樣）', async ({ page }) => {
+test('拍一餐：拍照記先存成待查 → AI 幫我算（有 Key 自動開始）→ 取消一樣 → 購物車改克數 → 記到午餐，換掉那一筆待查（照片留在第一樣）', async ({ page }) => {
   const errors = [];
   const calls = await mockGemini(page, (body) => body.contents[0].parts[0].text.includes('{"ok": true}') ? reply({ ok: true }) : reply(MEAL));
   await openApp(page, { errors });
   const today = await page.evaluate(() => window.__dietApp.ui.date);
   await enableAi(page);
-  await page.click('#aiTile');
-  await page.click('#scr-ai [data-meal=lunch]');
-  await page.setInputFiles('#aiPhotoInput', photo);
+  await photoToAi(page, { meal: 'lunch', file: photo });
+  const pendingId = (await appState(page)).logs[today][0].id;
   await expect(page.locator('#aiPhotoWrap')).toBeVisible();
-  await page.click('#aiGoBtn');
-  await expect(page.locator('#aiResults .pick-row')).toHaveCount(3);
+  await expect(page.locator('#aiResults .pick-row')).toHaveCount(3);   // 不用再按，直接認
   const req = calls[calls.length - 1].body;
   expect(req.contents[0].parts[1].inline_data.mime_type).toBe('image/jpeg');
   expect(req.generationConfig.responseMimeType).toBe('application/json');
@@ -104,18 +124,22 @@ test('拍一餐：AI 拆成品項，取消一樣，加入購物車改克數，�
   await page.click('#foodCartSaveBtn');
   await expect(page.locator('#scr-food')).toBeHidden();
   const list = (await appState(page)).logs[today];
-  expect(list).toHaveLength(2);
+  expect(list).toHaveLength(2);   // 待查那一筆被換掉，不會多一筆 0 大卡的
   const rice = list.find(x => x.name.startsWith('白飯'));
-  expect(rice).toMatchObject({ name: '白飯 150g', kcal: 273, grams: 150, ai: 'photo', meal: 'lunch', ex: { grain: 3 } });
+  expect(rice).toMatchObject({ id: pendingId, name: '白飯 150g', kcal: 273, grams: 150, ai: 'photo', meal: 'lunch', ex: { grain: 3 }, pending: false, hasPhoto: true });
   expect(rice.foodId).toBeUndefined();
   const chicken = list.find(x => x.name.startsWith('滷雞腿'));
   expect(chicken).toMatchObject({ kcal: 330, ex: { prot: 3.5, oil: 1 } });
   expect(list.filter(x => x.hasPhoto)).toHaveLength(1);
   expect(list[0].groupId).toBe(list[1].groupId);
+  // 復原：放回待查那一筆
+  await page.click('#toastAction');
+  const back = (await appState(page)).logs[today];
+  expect(back.map(x => [x.id, x.pending])).toEqual([[pendingId, true]]);
   expect(errors).toEqual([]);
 });
 
-test('用打字：沒有照片也可以；額度用完時說明', async ({ page }) => {
+test('用打字：沒有照片也可以；額度用完時說明這一筆已經存成待查', async ({ page }) => {
   let quota = false;
   const calls = await mockGemini(page, (body) => {
     if (body.contents[0].parts[0].text.includes('{"ok": true}')) return reply({ ok: true });
@@ -123,11 +147,14 @@ test('用打字：沒有照片也可以；額度用完時說明', async ({ page 
   });
   await openApp(page);
   await enableAi(page);
-  await page.click('#aiTile');
-  await page.click('#aiGoBtn');
-  await expect(page.locator('#aiStatus')).toContainText('請先拍照');
-  await page.fill('#aiText', '一碗白飯');
-  await page.click('#aiGoBtn');
+  // 什麼都沒拍、沒寫不能存
+  await page.click('[data-screen=scr-photo]');
+  await page.click('#photoQuickSave');
+  await expect(page.locator('#toast')).toContainText('請先拍照，或寫下吃了什麼');
+  await expect(page.locator('#scr-pendcalc')).toBeHidden();
+  await page.click('#toastAction');
+  await closeScreens(page);
+  await photoToAi(page, { text: '一碗白飯' });
   await expect(page.locator('#aiResults .pick-row')).toHaveCount(1);
   const last = calls[calls.length - 1].body.contents[0].parts;
   expect(last).toHaveLength(1);
@@ -137,11 +164,10 @@ test('用打字：沒有照片也可以；額度用完時說明', async ({ page 
   await expect(page.locator('#aiResults .pick-row')).toHaveCount(0); // 改了描述，舊結果清掉
   await page.click('#aiGoBtn');
   await expect(page.locator('#aiStatus')).toContainText('今天的免費次數可能用完了');
-  // 不要白打：一鍵帶到「拍照記」存成待查
-  await page.click('#aiFallbackBtn');
-  await expect(page.locator('#scr-photo')).toBeVisible();
-  await expect(page.locator('#scr-ai')).toBeHidden();
-  await expect(page.locator('#photoQuickName')).toHaveValue('一碗白飯和一顆蛋');
+  await expect(page.locator('#aiStatus')).toContainText('已經存成待查');
+  await expect(page.locator('#aiFallbackBtn')).toBeHidden();   // 已經存了，不用再帶去拍照記
+  const date = await page.evaluate(() => window.__dietApp.ui.date);
+  expect((await appState(page)).logs[date]).toMatchObject([{ name: '一碗白飯', pending: true }]);
 });
 
 test('拍營養標示：填進自己輸入的名稱、熱量、營養素', async ({ page }) => {
@@ -209,27 +235,23 @@ test('設定：檢查 AI 能不能用（文字＋照片），失敗時列出代�
   await expect(page.locator('#aiCheckResult')).toContainText('代碼：busy gemini-3.5-flash-lite 503 UNAVAILABLE');
 });
 
-test('AI 太忙或次數用完：拍的照片一起帶到「拍照記」，存成待查', async ({ page }) => {
+test('AI 太忙或次數用完：照片已經存成待查，不會白拍；待查清單點那一筆可以再選怎麼算', async ({ page }) => {
   await mockGemini(page, (body) => {
     if (body.contents[0].parts[0].text.includes('{"ok": true}')) return reply({ ok: true });
     return { status: 429, contentType: 'application/json', body: JSON.stringify({ error: { code: 429, status: 'RESOURCE_EXHAUSTED' } }) };
   });
   await openApp(page);
   await enableAi(page);
-  await page.click('#aiTile');
+  await photoToAi(page, { file: photo });
+  await expect(page.locator('#aiStatus')).toContainText('已經存成待查');
   await expect(page.locator('#aiFallbackBtn')).toBeHidden();
-  await page.setInputFiles('#aiPhotoInput', photo);
-  await page.click('#aiGoBtn');
-  await page.click('#aiFallbackBtn');
-  await expect(page.locator('#scr-photo')).toBeVisible();
-  await expect(page.locator('#pq-photos img')).toHaveCount(1);
-  await page.click('#photoQuickSave');
   const date = await page.evaluate(() => window.__dietApp.ui.date);
-  await expect.poll(async () => ((await appState(page)).logs[date] || []).length).toBe(1);
-  expect((await appState(page)).logs[date][0]).toMatchObject({ pending: true, hasPhoto: true });
-  // 下次打開 AI 頁，按鈕收起來
-  await page.click('#aiTile');
-  await expect(page.locator('#aiFallbackBtn')).toBeHidden();
+  expect((await appState(page)).logs[date]).toMatchObject([{ pending: true, hasPhoto: true }]);
+  await closeScreens(page);
+  await page.click('#lookupTile');
+  await page.click('[data-lookup-edit]');
+  await expect(page.locator('#scr-pendcalc')).toBeVisible();
+  await expect(page.locator('#pcEntry img')).toHaveCount(1);
 });
 
 /* ---------------- 用自己的 AI App（不用 Key） ---------------- */
@@ -253,16 +275,17 @@ test('沒有 Key：設定開「用自己的 AI App」→ 拍一餐 → 分享給
   await fakeShare(page);
   const calls = await mockGemini(page, () => ({ status: 500, body: '' }));
   await openApp(page);
-  await expect(page.locator('#aiTile')).toBeHidden();
+  expect(await aiChoiceShown(page)).toBe(false);
   await openSettings(page, '#aiSetupBtn');
   await page.click('#aiPasteToggle');
   await expect(page.locator('#aiPasteState')).toContainText('已開啟');
   await closeScreens(page);
-  await page.click('#aiTile');
+  await page.evaluate(() => { const d = window.__dietApp.ui.date; window.__dietApp.state.logs[d] = []; });   // 清掉剛才看按鈕存的那一筆
+  await photoToAi(page, { file: photo });
   await expect(page.locator('#aiGoBtn')).toHaveText('📤 傳給我的 AI App');
   await expect(page.locator('#aiPrivacyNote')).toContainText('由你自己傳給你選的 AI App');
-  await page.setInputFiles('#aiPhotoInput', photo);
-  await page.click('#aiGoBtn');
+  await expect(page.locator('#aiPhotoWrap')).toBeVisible();
+  await page.click('#aiGoBtn');   // 沒有 Key：要自己按（iPhone 分享要一按就叫出來）
   await expect(page.locator('#aiPasteWrap')).toBeVisible();
   const shared = await page.evaluate(() => window.__shared);
   expect(shared).toHaveLength(1);
@@ -279,7 +302,7 @@ test('沒有 Key：設定開「用自己的 AI App」→ 拍一餐 → 分享給
   await page.click('#aiAddBtn');
   await page.click('#foodCartSaveBtn');
   const day = (await appState(page)).logs[await page.evaluate(() => window.__dietApp.ui.date)];
-  expect(day.map(e => [e.name, e.kcal, e.ai])).toEqual([['白飯 200g', 280, 'photo'], ['滷排骨 120g', 330, 'photo']]);
+  expect(day.map(e => [e.name, e.kcal, e.ai, e.pending])).toEqual([['白飯 200g', 280, 'photo', false], ['滷排骨 120g', 330, 'photo', false]]);
   expect(calls).toHaveLength(0);   // 沒有 Key：App 不會自己連 Gemini
   expect((await appState(page)).meta.aiPaste).toBe(true);
 });
@@ -289,8 +312,7 @@ test('不能分享的裝置（電腦）：說明複製好，提示自己打開 A
   await fakeShare(page, { canShareFiles: false });
   await openApp(page);
   await enablePaste(page);
-  await page.click('#aiTile');
-  await page.setInputFiles('#aiPhotoInput', photo);
+  await photoToAi(page, { file: photo });
   await page.click('#aiGoBtn');
   await expect(page.locator('#aiPasteHint')).toContainText('說明已經複製好了');
   await expect(page.locator('#aiPhotoSaveBtn')).toBeVisible();
@@ -326,10 +348,8 @@ test('有 Key 但次數用完：可以改用自己的 AI App', async ({ page, co
     : { status: 429, contentType: 'application/json', body: JSON.stringify({ error: { code: 429, status: 'RESOURCE_EXHAUSTED' } }) });
   await openApp(page);
   await enableAi(page);
-  await page.click('#aiTile');
+  await photoToAi(page, { text: '一碗白飯、一塊滷排骨' });   // 有 Key 自動開始 → 次數用完
   await expect(page.locator('#aiGoBtn')).toHaveText('請 AI 幫我認');
-  await page.fill('#aiText', '一碗白飯、一塊滷排骨');
-  await page.click('#aiGoBtn');
   await page.click('#aiPasteFallbackBtn');
   await expect.poll(() => page.evaluate(() => window.__shared.length)).toBe(1);
   expect(await page.evaluate(() => window.__shared[0].text)).toContain('我的描述：一碗白飯、一塊滷排骨');

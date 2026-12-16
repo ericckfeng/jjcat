@@ -146,13 +146,15 @@ const scrollTo = (page, sel) => page.locator(sel).first().evaluate(el => el.scro
   await page.waitForSelector('#foodResults [data-food-id]'); await shot(page, '11-search');
   await page.click('#foodResults [data-food-id] >> nth=0'); await page.fill('#gramsInput', '120'); await shot(page, '12-grams');
   await ctx.close(); }
-{ const { ctx, page } = await fresh(); await page.click('#tab-log [data-screen=scr-photo]'); await shot(page, '13-photo'); await ctx.close(); }
+// 拍照記：第 1 步拍照、寫一句 → 第 2 步這一筆怎麼算 →（AI 幫我算）
+{ const { ctx, page } = await fresh(); await page.click('#tab-log [data-screen=scr-photo]'); await page.fill('#photoQuickName', '雞腿便當'); await shot(page, '13-photo');
+  await page.click('#photoQuickSave'); await page.waitForSelector('#scr-pendcalc:not(.hidden)'); await shot(page, '15-pendcalc');
+  await page.click('#pcHandBtn'); await shot(page, '15-hand');
+  await page.click('#pcBackBtn'); await page.click('#pcAiBtn'); await page.waitForSelector('#scr-ai:not(.hidden)'); await shot(page, '17-ai'); await ctx.close(); }
 { const { ctx, page } = await fresh(); await page.click('#lookupTile'); await shot(page, '14-lookup'); await ctx.close(); }
-{ const { ctx, page } = await fresh(); await page.click('#tab-log [data-screen=scr-est]'); await shot(page, '15-est'); await ctx.close(); }
 { const { ctx, page } = await fresh(); await page.click('#tab-log [data-screen=scr-manual]');
   await page.fill('#foodNameInput', '洋芋片'); await page.click('#add-lb summary'); await page.fill('#add-lb-g', '30'); await page.fill('#add-lb-kcal', '160'); await page.fill('#add-lb-eat', '45');
   await shot(page, '16-manual'); await ctx.close(); }
-{ const { ctx, page } = await fresh(); await page.click('#aiTile'); await shot(page, '17-ai'); await ctx.close(); }
 // 4. 外食怎麼點、資料庫
 { const { ctx, page } = await fresh(); await page.click('[data-food-open=all] >> nth=0'); await page.click('#scr-food [data-meal=lunch]');
   await page.click('#eatoutOpenBtn'); await shot(page, '20-eatout-brands');

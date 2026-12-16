@@ -28,20 +28,19 @@ async function mockGemini(page, handler) {
 async function photoToAi(page, { meal, file, text } = {}) {
   await page.click('[data-screen=scr-photo]');
   if (meal) await page.click(`#scr-photo [data-meal=${meal}]`);
+  await page.click('[data-snap=ai]');
+  await expect(page.locator('#scr-snap')).toBeVisible();
+  await expect(page.locator('#photoQuickSave')).toHaveText('交給 AI 算');
   if (file) { await page.setInputFiles('#photoQuickInput', file); await expect(page.locator('#pq-photos img')).toHaveCount(1); }
   if (text) await page.fill('#photoQuickName', text);
   await page.click('#photoQuickSave');
-  await expect(page.locator('#scr-pendcalc')).toBeVisible();
-  await page.click('#pcAiBtn');
   await expect(page.locator('#scr-ai')).toBeVisible();
 }
-// 這一筆怎麼算的「AI 幫我算」有沒有出現（看完關掉）
+// 拍照記「這一餐怎麼記」的「AI 幫我算」有沒有出現（看完關掉）
 async function aiChoiceShown(page) {
   await page.click('[data-screen=scr-photo]');
-  await page.fill('#photoQuickName', '測試');
-  await page.click('#photoQuickSave');
-  await expect(page.locator('#scr-pendcalc')).toBeVisible();
-  const shown = await page.locator('#pcAiBtn').isVisible();
+  await expect(page.locator('#scr-photo')).toBeVisible();
+  const shown = await page.locator('#snapAiBtn').isVisible();
   await closeScreens(page);
   return shown;
 }
@@ -149,6 +148,7 @@ test('用打字：沒有照片也可以；額度用完時說明這一筆已經�
   await enableAi(page);
   // 什麼都沒拍、沒寫不能存
   await page.click('[data-screen=scr-photo]');
+  await page.click('[data-snap=ai]');
   await page.click('#photoQuickSave');
   await expect(page.locator('#toast')).toContainText('請先拍照，或寫下吃了什麼');
   await expect(page.locator('#scr-pendcalc')).toBeHidden();

@@ -37,7 +37,7 @@ npm run test:e2e       # 瀏覽器測試：舊版備份檔匯入相容性＋主�
 |---|---|
 | `index.html` | 所有畫面：首頁大按鈕、全螢幕輸入頁（`.screen`）、分頁（記錄／我的食物／趨勢／報告）、modal。**所有設定集中在右上 ⚙️ 設定**（`scr-settings` → 基本資料 `scr-profile`、每日目標 `scr-targets`、功能開關 `scr-features`、AI `scr-aikey`、資料與備份 `scr-data`、關於 `scr-about`）；新的設定放進這幾頁，不要再加到其他地方 |
 | `js/app.js` | 進入點：依序呼叫各畫面的 `setup()`（綁事件），再啟動（讀資料、邀請碼、雲端登入、同步） |
-| `js/ui/*.js` | 畫面和事件（2026-12-16 從 `app.js` 拆出來，每個檔案開頭寫了負責什麼）：`core`（小工具、`state`／`ui`、`persist`、提示訊息、新增／刪除記錄）、`today`（首頁記錄、分頁、修改記錄）、`screens`（`openScreen`、歡迎頁、捷徑）、`food-pick`（查食物、購物車、套餐、外食小幫手、掃條碼）、`my-foods`（我的食物、食物資料庫）、`library`（共用資料庫、外食圖書館、投稿）、`photo-log`（拍照記兩步：先存成待查 `scr-photo` → 這一筆怎麼算 `scr-pendcalc`；待查清單、數幾份 `scr-est`）、`label-calc`（照營養標示算）、`ai-scan`（AI 辨識）、`body-log`（體重、體脂機、喝水、運動、睡眠、血壓血糖）、`trends`（趨勢、照片牆）、`buddy`（小芽、小成就、週報）、`settings`、`report-page`（報告、叮嚀、備份）、`cloud-sync`、`beta`（邀請碼、意見回饋）。頂層只放宣告（都 `export`），綁事件寫在該檔的 `setup()`；別的檔案要改某個 `let` 變數用它的 `setXxx()`（ES module 不能改別的檔案的變數）。新檔案要加進 `app.js` 的 setup 順序和 `sw.js` 的 `CORE` |
+| `js/ui/*.js` | 畫面和事件（2026-12-16 從 `app.js` 拆出來，每個檔案開頭寫了負責什麼）：`core`（小工具、`state`／`ui`、`persist`、提示訊息、新增／刪除記錄）、`today`（首頁記錄、分頁、修改記錄）、`screens`（`openScreen`、歡迎頁、捷徑）、`food-pick`（查食物、購物車、套餐、外食小幫手、掃條碼）、`my-foods`（我的食物、食物資料庫）、`library`（共用資料庫、外食圖書館、投稿）、`photo-log`（拍照記：先選怎麼記 `scr-photo` → 拍照 `scr-snap` → 這一筆怎麼算 `scr-pendcalc`；待查清單、數幾份 `scr-est`）、`label-calc`（照營養標示算）、`ai-scan`（AI 辨識）、`body-log`（體重、體脂機、喝水、運動、睡眠、血壓血糖）、`trends`（趨勢、照片牆）、`buddy`（小芽、小成就、週報）、`settings`、`report-page`（報告、叮嚀、備份）、`cloud-sync`、`beta`（邀請碼、意見回饋）。頂層只放宣告（都 `export`），綁事件寫在該檔的 `setup()`；別的檔案要改某個 `let` 變數用它的 `setXxx()`（ES module 不能改別的檔案的變數）。新檔案要加進 `app.js` 的 setup 順序和 `sw.js` 的 `CORE` |
 | `js/sync.js` | **純函式**：同步的逐筆合併 `mergeData()`（有單元測試） |
 | `js/body.js` | **純函式**：BMI／國健署分級、身體尺寸、睡眠時數計算 |
 | `js/mascot.js` | 小芽 SVG 與鼓勵訊息（`buildMascotMessages`、決定誰說哪一句的 `castMessages` 是純函式，有單元測試） |
@@ -92,7 +92,7 @@ npm run test:e2e       # 瀏覽器測試：舊版備份檔匯入相容性＋主�
 - **睡眠**：昨晚的睡眠記在**起床那天**（`nightDate() === ui.date`），補眠也記在當天；這樣才能和當天吃多少比較。
 - **提示訊息**：一般提示用 `showToast()`（停 5 秒，有「復原」這類按鈕 7 秒，點一下就關）；**錯誤、要使用者照著做的事用 `showError()`**（紅底，要按「知道了」才關，長輩才不會漏看）。確認視窗 `openConfirm()` 的按鈕文字或標題有「刪除、清空、移除…」才會是紅色。提示訊息的位置和層級寫在 `css/app.css`（`#toast`），不靠 Tailwind。
 - **全螢幕輸入頁**：`openScreen(id)` 會 `history.pushState`，手機返回鍵可關閉。新增輸入頁照現有 `scr-*` 的結構做。
-- **拍照記**（Rev. 79，原本的「估份量」「AI 幫我認」首頁格子併進來）：第 1 步 `scr-photo` 拍照、寫一句 → **馬上存成待查**（照片不會不見）→ 第 2 步 `scr-pendcalc`「這一筆怎麼算」（待查清單點一筆也是這頁）：🤖 AI 幫我算（`scr-ai`，`aiReplace`；有 Key 自動開始）、✋ 我用手估（手比大小粗估，仍是待查；或「數幾份」`scr-est`，`estTarget` 改這一筆）、✏️ 我知道熱量（修改視窗）、⏭ 之後再查。AI 的結果放進購物車，記下來時第一樣**沿用待查那一筆的 id、照片、時間**換掉它（`cartReplace`、`saveGroup(items, replace)`），復原會放回待查那一筆。讀 AI 回答的數字一律用 `js/numtext.js` 的 `readNumber`（範圍、1.2k、全形、千卡），讀不到的品項列在 `skipped` 告訴使用者，不能悄悄丟掉。
+- **拍照記**（Rev. 79 合併「估份量」「AI 幫我認」；Rev. 80 使用者回饋改成**先選怎麼記再拍**）：`scr-photo`「這一餐怎麼記？」→ 看營養標示／我知道熱量 → `scr-manual`（看標示的把「照營養標示算」打開，食物和成分表都能拍）；AI／用手估／先拍起來 → `scr-snap` 拍照、寫一句 → **按下去就存成待查**（照片不會不見）→ 接到 AI（`startAiFor`）、用手估（`startHand`）或直接結束。所有拍照的 `<input type=file>` **不加 `capture`**（加了手機只能開相機、不能選相簿），一筆可以放好幾張的加 `multiple`。待查清單點一筆開 `scr-pendcalc`「這一筆怎麼算」：🤖 AI 幫我算（`scr-ai`，`aiReplace`；有 Key 自動開始）、✋ 我用手估（手比大小粗估，仍是待查；或「數幾份」`scr-est`，`estTarget` 改這一筆）、✏️ 我知道熱量（修改視窗）、⏭ 之後再查。AI 的結果放進購物車，記下來時第一樣**沿用待查那一筆的 id、照片、時間**換掉它（`cartReplace`、`saveGroup(items, replace)`），復原會放回待查那一筆。讀 AI 回答的數字一律用 `js/numtext.js` 的 `readNumber`（範圍、1.2k、全形、千卡），讀不到的品項列在 `skipped` 告訴使用者，不能悄悄丟掉。
 
 ## 發佈（push 到 main 就上線）
 

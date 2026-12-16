@@ -1,37 +1,38 @@
 // 拍照記・待查：拍照＋用手比大小＋數量（＋類別粗估）；待查清單一筆一筆補，或匯出待查表、填好再回填
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { openApp, appState, photoBytes } from './helpers.mjs';
+import { openApp, appState, photoBytes, closeScreens } from './helpers.mjs';
+const closeAll = (page) => closeScreens(page);
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAAMBgEB1JqCEwAAAABJRU5ErkJggg==', 'base64');
 const pic = (name) => ({ name, mimeType: 'image/png', buffer: PNG });
 const todayOf = (page) => page.evaluate(() => window.__dietApp.ui.date);
 
-// 拍照記第 1 步：存起來 → 接著出現「這一筆怎麼算」
-async function savePhotoQuick(page) {
-  await page.click('#photoQuickSave');
+// 拍照記：先選怎麼記 → 拍照頁
+async function openSnap(page, mode) {
+  await page.click('[data-screen=scr-photo]');
+  await page.click(`[data-snap=${mode}]`);
+  await expect(page.locator('#scr-snap')).toBeVisible();
   await expect(page.locator('#scr-photo')).toBeHidden();
-  await expect(page.locator('#scr-pendcalc')).toBeVisible();
 }
 
-test('拍照記：2 張照片先存成待查 →「我用手估」拳頭 1/2 × 2、飯麵類 → 粗估 280 大卡，還是待查；首頁出現待查', async ({ page }) => {
+test('拍照記：先選「我用手估」→ 從相簿一次選 2 張先存成待查 → 拳頭 1/2 × 2、飯麵類 → 粗估 280 大卡，還是待查', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('#lookupTile')).toBeHidden();
-  await page.click('[data-screen=scr-photo]');
-  await page.setInputFiles('#photoQuickInput', pic('a.png'));
-  await expect(page.locator('#photoQuickShoot')).toBeHidden();
-  await page.click('[data-ph-add=pq]');   // 「加照片」那一格
-  await page.setInputFiles('#photoQuickInput', pic('b.png'));
+  await openSnap(page, 'hand');
+  await expect(page.locator('#photoQuickInput')).not.toHaveAttribute('capture', /.*/);   // 不強制開相機，可以選相簿
+  await page.setInputFiles('#photoQuickInput', [pic('a.png'), pic('b.png')]);   // 一次選 2 張
   await expect(page.locator('#pq-photos .ph')).toHaveCount(2);
-  await savePhotoQuick(page);
-  // 存起來了：照片不會不見
+  await expect(page.locator('#photoQuickShoot')).toBeHidden();
+  await expect(page.locator('#pqMoreHint')).toBeVisible();
+  await expect(page.locator('#photoQuickSave')).toHaveText('下一步：比大小');
+  await page.click('#photoQuickSave');
+  // 存起來了：照片不會不見；直接到用手估
+  await expect(page.locator('#scr-pendcalc')).toBeVisible();
+  await expect(page.locator('#pcHand')).toBeVisible();
   let [it] = (await appState(page)).logs[await todayOf(page)];
   expect(it).toMatchObject({ kcal: 0, pending: true, hasPhoto: true });
   expect(it.morePhotos).toHaveLength(1);
-  await expect(page.locator('#pcEntry')).toContainText('待查');
-  await expect(page.locator('#pcAiBtn')).toBeHidden();   // 沒開 AI
-  await expect(page.locator('#pcAiHint')).toBeVisible();
-  await page.click('#pcHandBtn');
   await page.click('[data-pq-ref=fist]');
   await page.click('[data-pq-amt="0.5"]');
   await page.click('#pqPlus');
@@ -42,51 +43,50 @@ test('拍照記：2 張照片先存成待查 →「我用手估」拳頭 1/2 × 
   await expect(page.locator('#scr-pendcalc')).toBeHidden();
   [it] = (await appState(page)).logs[await todayOf(page)];
   expect(it).toMatchObject({ name: '待查・飯麵・包子糕點', kcal: 280, pending: true, hasPhoto: true, ex: { grain: 4 }, lookup: { ref: 'fist', amt: 0.5, n: 2, cat: 'grain' } });
-  await expect(page.locator('#lookupTile')).toBeVisible();
   await expect(page.locator('#lookupTileT')).toHaveText('還有 1 筆待查');
   // 下次打開是空的
-  await page.click('[data-screen=scr-photo]');
+  await openSnap(page, 'later');
   await expect(page.locator('#photoQuickShoot')).toBeVisible();
   await expect(page.locator('#photoQuickName')).toHaveValue('');
 });
 
-test('拍照記：什麼都沒填不能存；之後再查＝待查 0 大卡；我知道熱量 → 修改視窗填好就不是待查；數幾份 → 換掉這一筆', async ({ page }) => {
+test('拍照記：選 4 張只收 3 張；先拍起來＝待查；看營養標示、我知道熱量 → 自己輸入；數幾份 → 換掉這一筆', async ({ page }) => {
   await openApp(page);
-  await page.click('[data-screen=scr-photo]');
+  await openSnap(page, 'later');
   await page.click('#photoQuickSave');
   await expect(page.locator('#toastMsg')).toContainText('請先拍照');
   await page.click('#toastAction');
-  await page.setInputFiles('#photoQuickInput', pic('a.png'));
-  await savePhotoQuick(page);
-  await page.click('#pcLaterBtn');
-  await expect(page.locator('#scr-pendcalc')).toBeHidden();
-  // 我知道熱量
+  await page.setInputFiles('#photoQuickInput', [pic('a.png'), pic('b.png'), pic('c.png'), pic('d.png')]);
+  await expect(page.locator('#pq-photos .ph')).toHaveCount(3);
+  await expect(page.locator('#toastMsg')).toContainText('最多 3 張');
+  await page.click('#toastAction');
+  await page.click('#photoQuickSave');
+  await expect(page.locator('#scr-snap')).toBeHidden();
+  // 看營養標示：自己輸入、標示那一段打開
   await page.click('[data-screen=scr-photo]');
-  await page.fill('#photoQuickName', '雞腿便當');
-  await savePhotoQuick(page);
-  await page.click('#pcKnowBtn');
-  await expect(page.locator('#editLogModal')).toBeVisible();
-  await expect(page.locator('#editLogNameInput')).toHaveValue('雞腿便當');
-  await page.fill('#editLogKcalInput', '750');
-  await page.click('#editLogForm [type=submit]');
+  await page.click('[data-snap=label]');
+  await expect(page.locator('#scr-manual')).toBeVisible();
+  await expect(page.locator('#add-lb')).toHaveAttribute('open', '');
+  await closeAll(page);
+  await page.click('[data-screen=scr-photo]');
+  await page.click('[data-snap=know]');
+  await expect(page.locator('#scr-manual')).toBeVisible();
+  await closeAll(page);
   // 自助餐：數幾份
-  await page.click('[data-screen=scr-photo]');
+  await openSnap(page, 'hand');
   await page.fill('#photoQuickName', '自助餐');
-  await savePhotoQuick(page);
-  await page.click('#pcHandBtn');
+  await page.click('#photoQuickSave');
   await page.click('#pcEstBtn');
   await expect(page.locator('#scr-est')).toBeVisible();
   await expect(page.locator('#estName')).toHaveValue('自助餐');
   for (const id of ['grain', 'grain', 'veg']) await page.click(`[data-est=${id}]`);
   await page.click('#applyEstimateBtn');
   const list = (await appState(page)).logs[await todayOf(page)];
-  expect(list).toHaveLength(3);   // 每次都是同一筆改好，不會多一筆
+  expect(list).toHaveLength(2);   // 數幾份是改同一筆，不會多一筆
   expect(list[0]).toMatchObject({ kcal: 0, pending: true, hasPhoto: true });
-  expect(list[0].lookup).toBeUndefined();
-  expect(list[1]).toMatchObject({ name: '雞腿便當', kcal: 750, pending: false });
-  expect(list[2]).toMatchObject({ name: '自助餐', pending: false });
-  expect(list[2].kcal).toBeGreaterThan(0);
-  expect(list[2].ex.veg).toBeGreaterThan(0);
+  expect(list[0].morePhotos).toHaveLength(2);
+  expect(list[1]).toMatchObject({ name: '自助餐', pending: false });
+  expect(list[1].kcal).toBeGreaterThan(0);
 });
 
 // 兩天各一筆待查＋一筆已經查好的
@@ -224,9 +224,10 @@ test('拍照記兩步的畫面：手機寬 375、特大字不會橫向捲動', a
   const noScroll = (sel) => page.locator(sel).evaluate(el => el.scrollWidth - el.clientWidth);
   await page.click('[data-screen=scr-photo]');
   expect(await noScroll('#scr-photo .scr-body')).toBeLessThanOrEqual(0);
+  await page.click('[data-snap=hand]');
   await page.fill('#photoQuickName', '雞腿便當加一碗很長很長的貢丸湯和燙青菜');
-  await savePhotoQuick(page);
-  expect(await noScroll('#scr-pendcalc .scr-body')).toBeLessThanOrEqual(0);
-  await page.click('#pcHandBtn');
+  expect(await noScroll('#scr-snap .scr-body')).toBeLessThanOrEqual(0);
+  await page.click('#photoQuickSave');
+  await expect(page.locator('#pcHand')).toBeVisible();
   expect(await noScroll('#scr-pendcalc .scr-body')).toBeLessThanOrEqual(0);
 });

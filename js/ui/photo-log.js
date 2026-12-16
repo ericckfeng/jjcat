@@ -7,7 +7,7 @@ import { HAND_REFS, AMOUNTS, amountText, LOOKUP_CATS, estimateLookup, sizeText, 
 import { partyTemplate, partyEntries, startCounts, partyTotals } from '../party.js';
 import { $, addDays, addEntry, cleanEx, deletePhoto, esc, fmt, fmtMD, getPhoto, hydratePhotos, now, num, openConfirm, persist, persistLocal, r1, showError, showToast, state, toDateStr, todayStr, tombstone, ui, uid } from './core.js';
 import { closeScreen, openScreen } from './screens.js';
-import { entryPhotos, formPhotos, morePhotoKeys, openEditModal, renderAll, renderPhotoStrip } from './today.js';
+import { MAX_PHOTOS, entryPhotos, formPhotos, morePhotoKeys, openEditModal, renderAll, renderPhotoStrip } from './today.js';
 import { afterClose, saveGroup } from './food-pick.js';
 import { customFoods } from './my-foods.js';
 import { SpeechRec, aiKey, aiPasteOn, setBox, startAiFor } from './ai-scan.js';
@@ -34,6 +34,32 @@ export function renderPhotoQuick() {
   const has = formPhotos.pq.length > 0;
   $('pq-photos').classList.toggle('hidden', !has);
   $('photoQuickShoot').classList.toggle('hidden', has);
+  $('pqMoreHint').classList.toggle('hidden', !has || formPhotos.pq.length >= MAX_PHOTOS);
+}
+/* ---------------- 拍照記：先選怎麼記，再拍 ---------------- */
+// 看營養標示、我知道熱量 → 「自己輸入」（食物和成分表都能拍）；AI、用手估、之後再查 → 拍照頁，先存成待查再接下去
+export const SNAP = {
+  ai: { title: '🤖 AI 幫我算', save: '交給 AI 算', note: '會先存成待查，AI 算好再換掉；AI 今天不能用也沒關係，照片不會不見。' },
+  hand: { title: '✋ 我用手估', save: '下一步：比大小', note: '會先存成待查，下一步用手比大小，或數幾份。' },
+  later: { title: '📷 先拍起來', save: '存起來，之後再查', note: '會記成待查，首頁會提醒還有幾筆待查。' }
+};
+export let snapMode = 'later';
+export function renderSnapChooser() {
+  const ai = Boolean(aiKey()) || aiPasteOn();
+  $('snapAiBtn').classList.toggle('hidden', !ai);
+  $('snapAiHint').classList.toggle('hidden', ai);
+}
+export function openSnap(mode, name = '') {
+  snapMode = mode;
+  openScreen('scr-snap');
+  renderSnap();
+  if (name) $('photoQuickName').value = name;
+}
+export function renderSnap() {
+  const m = SNAP[snapMode];
+  $('snapTitle').textContent = m.title;
+  $('photoQuickSave').textContent = m.save;
+  $('snapNote').textContent = m.note;
 }
 // 我用手估：用手比大小＋數量＋類別 → 粗估
 export function renderHand() {
@@ -73,6 +99,13 @@ export function renderPendCalc() {
   $('pcAiBtn').classList.toggle('hidden', !ai);
   $('pcAiHint').classList.toggle('hidden', ai);
   showHand(false);
+}
+export function startHand() {
+  const hit = calcEntry();
+  Object.assign(pq, { ref: null, amt: null, n: 1, cat: null }, (hit && hit.it.lookup) || {});
+  $('pqAmtOther').value = '';
+  renderHand();
+  showHand(true);
 }
 export function showHand(on) {
   $('pcChoices').classList.toggle('hidden', on);
@@ -378,8 +411,20 @@ export function setup() {
       name: name || MEAL_META[ui.meal].label + '拍照待查', nutr: { kcal: 0 }, meal: ui.meal,
       photo: photos[0] || null, morePhotos: photos.slice(1), pending: true, quiet: true
     });
+    const mode = snapMode;
     resetPhotoQuick();
-    afterClose(() => openPendCalc(date, it.id));
+    if (mode === 'ai') afterClose(() => { openScreen('scr-ai'); startAiFor({ date, id: it.id }, photos[0] || null, name); });
+    else if (mode === 'hand') afterClose(() => { openPendCalc(date, it.id); startHand(); });
+    else { closeScreen(); showToast('已存成待查，之後可以一次給 AI 或營養師補'); }
+  });
+  // 先選怎麼記
+  $('scr-photo').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-snap]');
+    if (!b) return;
+    const m = b.getAttribute('data-snap');
+    if (m === 'label') { afterClose(() => { openScreen('scr-manual'); $('add-lb').open = true; }); return; }
+    if (m === 'know') { afterClose(() => openScreen('scr-manual')); return; }
+    afterClose(() => openSnap(m));
   });
   if (SpeechRec) {
     $('pqMicBtn').classList.remove('hidden');
@@ -407,13 +452,7 @@ export function setup() {
     const text = AUTO_NAME.test(hit.it.name) ? '' : hit.it.name;
     goFromCalc(() => { openScreen('scr-ai'); startAiFor({ date: hit.date, id: hit.it.id }, photo, text); });
   });
-  $('pcHandBtn').addEventListener('click', () => {
-    const hit = calcEntry();
-    Object.assign(pq, { ref: null, amt: null, n: 1, cat: null }, (hit && hit.it.lookup) || {});
-    $('pqAmtOther').value = '';
-    renderHand();
-    showHand(true);
-  });
+  $('pcHandBtn').addEventListener('click', startHand);
   $('pcBackBtn').addEventListener('click', () => showHand(false));
   $('pcHandSave').addEventListener('click', () => {
     const hit = calcEntry();

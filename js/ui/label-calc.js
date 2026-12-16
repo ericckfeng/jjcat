@@ -38,7 +38,7 @@ export function labelCalcHTML(prefix) {
     <summary>🧮 照營養標示算（不用拿計算機）</summary>
     <div class="lb-body">
       <p class="text-base text-stone-600 leading-relaxed">例如標示寫「每 35 克 100 大卡、脂肪 10 克」，你吃了 7 克，會自動算出 20 大卡、脂肪 2 克，填進${prefix === 'add' ? '下面的欄位' : '這筆記錄'}。</p>
-      <input id="${prefix}-lb-file" type="file" accept="image/*" capture="environment" class="hidden" />
+      <input id="${prefix}-lb-file" type="file" accept="image/*" class="hidden" />
       <button type="button" data-lb-photo="${prefix}" class="btn-secondary w-full bg-white">${labelPhotoText()}</button>
       <p id="${prefix}-lb-note" class="hidden rounded-2xl whitespace-pre-line break-words p-3 text-base leading-relaxed"></p>
       <div id="${prefix}-lb-paste" class="hidden rounded-xl bg-white border border-stone-200 p-3 space-y-2">

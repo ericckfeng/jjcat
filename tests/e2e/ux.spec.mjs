@@ -62,8 +62,8 @@ test('第二批：清空在最下面、沒記錄時不出現；自己輸入不�
   await expect(page.locator('#kjDetails')).toBeHidden();          // 收在「更多選項」裡
   await expect(page.locator('#extSearchInput')).toBeHidden();
   await page.fill('#foodNameInput', '巷口滷味');
-  await page.click('[data-screen-swap=scr-photo]');
-  await expect(page.locator('#scr-photo')).toBeVisible();
+  await page.click('[data-screen-swap=scr-snap]');
+  await expect(page.locator('#scr-snap')).toBeVisible();
   await expect(page.locator('#scr-manual')).toBeHidden();
   await expect(page.locator('#photoQuickName')).toHaveValue('巷口滷味');
   await page.click('#photoQuickSave');

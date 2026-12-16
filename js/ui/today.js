@@ -13,7 +13,7 @@ import { $, addDays, closeModal, compressImage, dayTotals, deleteEntry, deletePh
 import { goToCloudSection, openScreen, renderTiles, screenStack } from './screens.js';
 import { afterClose, renderComboList, renderFoodCart } from './food-pick.js';
 import { renderDayPanel, renderExercisePresets } from './body-log.js';
-import { renderLogs, renderLookup, renderLookupTile, renderPhotoQuick } from './photo-log.js';
+import { openSnap, renderLogs, renderLookup, renderLookupTile, renderPhotoQuick } from './photo-log.js';
 import { allPacks, customFoods, renderMyFoods, renderPackList } from './my-foods.js';
 import { renderTrends } from './trends.js';
 import { renderMascot, renderWeeklyCard } from './buddy.js';
@@ -416,7 +416,7 @@ export function setup() {
     const b = e.target.closest('[data-screen-swap]');
     if (!b) return;
     const name = $('foodNameInput').value.trim();
-    afterClose(() => { openScreen(b.getAttribute('data-screen-swap')); if (name) $('photoQuickName').value = name; });
+    afterClose(() => openSnap('later', name));   // 帶著已經填的名稱，先拍起來、之後再查
   });
   // 千焦耳 → 大卡：一邊打一邊換算，填到熱量欄
   $('foodKjInput').addEventListener('input', (e) => {
@@ -435,11 +435,20 @@ export function setup() {
       if (prefix === 'pq') renderPhotoQuick(); else renderPhotoStrip(prefix);
     }
   });
+  // 可以拍照，也可以從相簿一次選好幾張（最多 3 張，多的不收）
   Object.entries(PHOTO_INPUT).forEach(([prefix, id]) => $(id).addEventListener('change', async (e) => {
-    const file = e.target.files && e.target.files[0];
+    const files = Array.from((e.target.files) || []);
     e.target.value = '';
-    if (!file) return;
-    try { if (await addFormPhoto(prefix, file)) showToast('已附上照片'); } catch (err) { showError('照片讀取失敗'); }
+    if (!files.length) return;
+    let added = 0;
+    try {
+      for (const file of files) {
+        if (formPhotos[prefix].length >= MAX_PHOTOS) break;
+        if (await addFormPhoto(prefix, file)) added++;
+      }
+    } catch (err) { showError('照片讀取失敗'); return; }
+    if (added) showToast(added > 1 ? '已附上 ' + added + ' 張照片' : '已附上照片');
+    if (files.length > added && formPhotos[prefix].length >= MAX_PHOTOS) showError('一筆最多 3 張照片，只收了前面幾張');
   }));
   $('editPortionInput').addEventListener('input', applyEditPortion);
   $('editPortionChips').addEventListener('click', (e) => {

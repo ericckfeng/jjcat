@@ -12,7 +12,7 @@ import { $, fmt, fmtMD, nowTime, num, persist, persistLocal, persistTimer, r1, s
 import { renderAll, renderMealSelector } from './today.js';
 import { askUnsavedCart, manualBarcode, openEatout, renderFoodCart, renderFoodResults, renderGrams, setManualBarcode } from './food-pick.js';
 import { bcDate, dayWaterGoal, getDay, lastBodyCompDate, renderBcInfo, renderBmiCard, renderBodyComp, renderBp, renderDayPanel, renderGlucose, renderSleepScreen, renderStepsGoal, renderWaterBig, setBcDate, setDayField } from './body-log.js';
-import { renderEst, renderLookup, resetPhotoQuick } from './photo-log.js';
+import { renderEst, renderLookup, renderSnapChooser, resetPhotoQuick } from './photo-log.js';
 import { foodFilter, foodMode, moveTarget, pickedPacks, renderMove, setFoodFilter, setFoodMode, setMoveTarget } from './my-foods.js';
 import { renderPhotoWall, renderTrends, setWallMonday, wallMonday } from './trends.js';
 import { renderBadges, renderWeekly } from './buddy.js';
@@ -64,7 +64,8 @@ export function openScreen(id) {
   if (id === 'scr-manual') { setBox('add-lb-note', null, ''); setManualBarcode(''); }
   if (id === 'scr-aikey') renderAiKey();
   if (id === 'scr-sleep') renderSleepScreen();
-  if (id === 'scr-photo') resetPhotoQuick();
+  if (id === 'scr-photo') renderSnapChooser();
+  if (id === 'scr-snap') resetPhotoQuick();
   if (id === 'scr-lookup') { renderLookup(); setBox('lookupNote', null, ''); }
 }
 export function hideTopScreen() {

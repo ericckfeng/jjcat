@@ -153,7 +153,7 @@
         <div class="grid grid-cols-2 gap-3">
           <button type="button" data-food-open="mine" class="tile"><span class="tile-ic">⭐</span><span class="tile-t">我的食物</span><span class="tile-s">選一樣，或掃包裝條碼</span></button>
           <button type="button" data-screen="scr-manual" class="tile"><span class="tile-ic">✏️</span><span class="tile-t">自己輸入</span><span class="tile-s">知道熱量時用</span></button>
-          <button type="button" data-screen="scr-photo" class="tile col-span-2 tile-wide"><span class="tile-ic">📷</span><span class="min-w-0"><span class="tile-t block">拍照記</span><span class="tile-s block">先拍、先存，再選 AI 算、用手估，或之後再查</span></span></button>
+          <button type="button" data-screen="scr-photo" class="tile col-span-2 tile-wide"><span class="tile-ic">📷</span><span class="min-w-0"><span class="tile-t block">拍照記</span><span class="tile-s block">AI 算、看營養標示、用手估，或先拍起來之後再查</span></span></button>
           <button type="button" data-food-open="all" class="tile col-span-2 tile-wide"><span class="tile-ic">🔍</span><span class="min-w-0"><span class="tile-t block">查食物・秤克數</span><span class="tile-s block">輸入名稱和克數，算出蛋白質等營養素</span></span></button>
           <button type="button" id="lookupTile" data-screen="scr-lookup" class="tile col-span-2 tile-wide hidden" style="background:#fffbeb;border-color:#fcd34d"><span class="tile-ic">🔎</span><span class="min-w-0"><span id="lookupTileT" class="tile-t block">還有待查的記錄</span><span class="tile-s block">一筆一筆補，或整份給 AI／營養師填</span></span></button>
         </div>
@@ -525,7 +525,7 @@
     <div class="scr-head"><button type="button" data-back class="scr-back">‹ 返回</button><h2>📷 掃商品條碼</h2></div>
     <div class="scr-body">
       <button type="button" id="scanShotBtn" class="btn-primary btn-xl w-full">📷 拍條碼</button>
-      <input id="scanFile" type="file" accept="image/*" capture="environment" class="hidden" />
+      <input id="scanFile" type="file" accept="image/*" class="hidden" />
       <p class="text-base text-stone-600 leading-relaxed">對準包裝上的條碼（黑白直線）拍一張：靠近一點、拍清楚、不要反光。</p>
       <label class="block"><span class="scr-label">或輸入條碼下面的數字</span>
         <span class="flex gap-2">
@@ -581,23 +581,39 @@
     <div class="scr-foot"><button type="button" id="gramsSaveBtn" class="btn-primary btn-xl w-full">加入這一餐</button></div>
   </div>
 
-  <!-- 拍照記：第 1 步拍照、寫一句 → 先存成待查；第 2 步（scr-pendcalc）選怎麼算 -->
+  <!-- 拍照記：先選怎麼記，再拍（看標示的就拍成分表，不用拍食物） -->
   <div id="scr-photo" class="screen hidden" role="dialog" aria-label="拍照記">
-    <div class="scr-head"><button type="button" data-back class="scr-back">‹ 返回</button><h2>📷 拍照記</h2></div>
+    <div class="scr-head"><button type="button" data-back class="scr-back">‹ 返回</button><h2>📷 這一餐怎麼記？</h2></div>
     <div class="scr-body">
       <div><div class="scr-label">哪一餐？</div><div class="meal-picker"></div></div>
-      <input id="photoQuickInput" type="file" accept="image/*" capture="environment" class="hidden" />
+      <div class="space-y-3">
+        <button type="button" data-snap="ai" id="snapAiBtn" class="tile tile-wide w-full"><span class="tile-ic">🤖</span><span class="min-w-0 text-left"><span class="tile-t block">AI 幫我算</span><span class="tile-s block">拍食物或說一句，AI 拆成一樣一樣</span></span></button>
+        <button type="button" data-snap="label" class="tile tile-wide w-full"><span class="tile-ic">🏷️</span><span class="min-w-0 text-left"><span class="tile-t block">看營養標示</span><span class="tile-s block">包裝食物：拍成分表（也可以拍食物），照標示算</span></span></button>
+        <button type="button" data-snap="hand" class="tile tile-wide w-full"><span class="tile-ic">✋</span><span class="min-w-0 text-left"><span class="tile-t block">我用手估</span><span class="tile-s block">拍食物，用手比大小，或數幾份（自助餐、家常菜）</span></span></button>
+        <button type="button" data-snap="know" class="tile tile-wide w-full"><span class="tile-ic">✏️</span><span class="min-w-0 text-left"><span class="tile-t block">我知道熱量</span><span class="tile-s block">直接填，也可以附照片</span></span></button>
+        <button type="button" data-snap="later" class="tile tile-wide w-full"><span class="tile-ic">⏭</span><span class="min-w-0 text-left"><span class="tile-t block">先拍起來，之後再查</span><span class="tile-s block">留在待查清單，之後一次給 AI 或營養師補</span></span></button>
+        <p id="snapAiHint" class="hidden text-base text-stone-500 leading-relaxed">想用 AI 算：到右上 ⚙️ 設定 →「AI 辨識」打開。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 拍照記：拍食物、寫一句 → 先存成待查（照片不會不見）→ 依選的方式接下去 -->
+  <div id="scr-snap" class="screen hidden" role="dialog" aria-label="拍照">
+    <div class="scr-head"><button type="button" data-back class="scr-back">‹ 返回</button><h2 id="snapTitle">📷 拍照</h2></div>
+    <div class="scr-body">
+      <input id="photoQuickInput" type="file" accept="image/*" multiple class="hidden" />
       <button type="button" id="photoQuickShoot" class="big-camera">
-        <span class="text-5xl">📷</span><span>按這裡拍照</span><span class="text-sm font-normal text-stone-500">也可以選手機裡的照片</span>
+        <span class="text-5xl">📷</span><span>拍照或選照片</span><span class="text-base font-normal text-stone-500">最多 3 張，可以從相簿一次選好幾張</span>
       </button>
       <div id="pq-photos" class="photo-strip hidden"></div>
+      <p id="pqMoreHint" class="hidden text-base text-stone-600">還要拍別的（例如另一盤菜）？按「📷 加照片」。</p>
       <label class="block"><span class="scr-label">吃了什麼？（可以不填，也可以用說的）</span>
         <textarea id="photoQuickName" rows="2" class="field text-lg" placeholder="例如：雞腿便當、一碗白飯和半條煎魚"></textarea>
       </label>
       <button type="button" id="pqMicBtn" class="hidden btn-secondary w-full">🎤 按一下開始說話</button>
-      <p class="text-base text-stone-600 leading-relaxed">按「存起來」會先記成<b>待查</b>，照片不會不見；下一步再選用 AI 算、用手估，或之後再查。</p>
+      <p id="snapNote" class="text-base text-stone-600 leading-relaxed"></p>
     </div>
-    <div class="scr-foot"><button type="button" id="photoQuickSave" class="btn-primary btn-xl w-full">存起來，下一步</button></div>
+    <div class="scr-foot"><button type="button" id="photoQuickSave" class="btn-primary btn-xl w-full">存起來</button></div>
   </div>
 
   <!-- 拍照記第 2 步／待查清單點一筆：這一筆怎麼算 -->
@@ -717,7 +733,7 @@
           <input id="portionSelect" type="hidden" value="1" />
         </div>
         <div class="p-3 rounded-2xl bg-white border border-stone-200 space-y-2">
-          <input id="foodPhotoInput" type="file" accept="image/*" capture="environment" class="hidden" />
+          <input id="foodPhotoInput" type="file" accept="image/*" multiple class="hidden" />
           <div id="add-photos" class="photo-strip"></div>
           <p class="text-sm text-stone-500">最多 3 張：例如一張食物（或放在秤上）、一張營養標示。</p>
           <label class="flex items-center gap-2.5 text-base text-amber-900 cursor-pointer select-none py-1">
@@ -729,7 +745,7 @@
           <input id="saveMineCheck" type="checkbox" class="big-check" />
           也存到「我的食物」（下次直接選）
         </label>
-        <p class="text-base text-stone-600 leading-relaxed">不知道熱量？<button type="button" data-screen-swap="scr-photo" class="text-emerald-700 underline font-semibold py-1">改用「📷 拍照記」先存起來</button>，之後再查。</p>
+        <p class="text-base text-stone-600 leading-relaxed">不知道熱量？<button type="button" data-screen-swap="scr-snap" class="text-emerald-700 underline font-semibold py-1">改用「📷 拍照記」先拍起來</button>，之後再查。</p>
         <details id="addMore" class="rounded-2xl border border-stone-200 bg-white">
           <summary class="px-4 py-3 text-base font-semibold text-stone-700 cursor-pointer select-none">更多選項（選填）</summary>
           <div class="px-4 pb-4 space-y-4">
@@ -768,7 +784,7 @@
     <div class="scr-head"><button type="button" data-back class="scr-back">‹ 返回</button><h2>🤖 AI 幫我認</h2></div>
     <div class="scr-body">
       <div><div class="scr-label">記到哪一餐？</div><div class="meal-picker"></div></div>
-      <input id="aiPhotoInput" type="file" accept="image/*" capture="environment" class="hidden" />
+      <input id="aiPhotoInput" type="file" accept="image/*" class="hidden" />
       <button type="button" id="aiPhotoBtn" class="big-camera"><span class="text-4xl">📷</span><span>拍這一餐</span><span class="text-base font-normal text-stone-500">或選一張照片</span></button>
       <div id="aiPhotoWrap" class="hidden space-y-2">
         <img id="aiPhotoPreview" alt="這一餐的照片" class="w-full max-h-64 object-contain rounded-2xl border border-stone-200 bg-white" />
@@ -1467,7 +1483,7 @@
       <form id="editLogForm" class="space-y-3">
         <div class="p-3 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
           <span class="text-sm font-semibold text-stone-700">📷 餐點／營養標示照片（最多 3 張）</span>
-          <input id="editLogPhotoInput" type="file" accept="image/*" capture="environment" class="hidden" />
+          <input id="editLogPhotoInput" type="file" accept="image/*" multiple class="hidden" />
           <div id="edit-photos" class="photo-strip"></div>
         </div>
         <p id="editLookupInfo" class="hidden rounded-xl bg-amber-50 text-amber-900 px-3 py-2 text-base"></p>

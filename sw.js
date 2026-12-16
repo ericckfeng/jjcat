@@ -57,6 +57,7 @@ const CORE = [
   './js/features.js',
   './js/characters.js',
   './js/version.js',
+  './js/numtext.js',
   './tfda_foods.json',
   './privacy.html',
   './manifest.webmanifest',

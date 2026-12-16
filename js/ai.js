@@ -10,6 +10,7 @@
 
 import { kjToKcal } from './foods.js';
 import { parsePastedTable } from './packs.js';
+import { readNumber } from './numtext.js';
 
 export const AI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/';
 export const AI_MODELS = ['gemini-flash-latest', 'gemini-3.5-flash-lite'];
@@ -173,13 +174,16 @@ export async function callGemini({ key, request, fetchFn = fetch, models = AI_MO
 
 /* ---------------- 整理回傳的資料（純函式） ---------------- */
 
-// (A) → [{ name, grams, kcal, p, c, f, ex }]，不合理的品項丟掉
+// (A) → { items: [{ name, grams, kcal, p, c, f, ex }], note, skipped }
+// 不合理的品項不收，但名字記在 skipped（畫面要告訴使用者，不能悄悄不見）
 export function normalizeMeal(obj) {
+  const skipped = [];
   const items = (obj && Array.isArray(obj.items) ? obj.items : []).map(it => {
     const name = String((it && it.name) || '').trim().slice(0, 40);
     const grams = Math.round(numOr(it.grams, 0));
     const kcal = Math.round(numOr(it.kcal, 0));
-    if (!name || !(grams > 0) || grams > 3000 || kcal > 5000) return null;
+    if (!name) return null;
+    if (!(grams > 0) || grams > 3000 || kcal > 5000) { skipped.push(name); return null; }
     const e = it.exchanges || {};
     const raw = { grain: e.grain, prot: e.protein, veg: e.vegetable, fruit: e.fruit, dairy: e.dairy, oil: e.oil };
     const ex = {};
@@ -187,7 +191,7 @@ export function normalizeMeal(obj) {
     const m = (v) => { const n = numOr(v); return n == null ? null : r1(n); };
     return { name, grams, kcal, p: m(it.protein), c: m(it.carbs), f: m(it.fat), ex: Object.keys(ex).length ? ex : null };
   }).filter(Boolean);
-  return { items: items.slice(0, 15), note: String((obj && obj.note) || '').trim().slice(0, 200) };
+  return { items: items.slice(0, 15), note: String((obj && obj.note) || '').trim().slice(0, 200), skipped };
 }
 
 // AI 的品項 → 「食物」形狀（每 100 g），可以直接用查食物的克數換算、改克數
@@ -296,7 +300,7 @@ function pastedTable(text) {
   return kv.length >= 2 ? [kv.map(m => m[1].trim()), kv.map(m => m[2].trim())] : [];
 }
 // 空白＝不知道：回傳 undefined（和 Gemini 沒給的欄位一樣；null 會被 numOr 當成 0）
-const num = (v) => { const t = String(v == null ? '' : v).replace(/,/g, '').replace(/[^\d.]/g, ''); const n = Number(t); return t !== '' && Number.isFinite(n) ? n : undefined; };
+const num = readNumber;   // 「約 450」「450-500」「1.2k」都讀得懂（numtext.js）
 function colFinder(head) {
   const h = head.map(x => String(x || '').replace(/\s/g, ''));
   return (words, not = null) => h.findIndex(x => words.some(w => x.includes(w)) && !(not && not.test(x)));

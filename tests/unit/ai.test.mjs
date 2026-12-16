@@ -64,7 +64,8 @@ test('整理餐點：欄位改成 App 的名稱，不合理的丟掉', () => {
     { name: '滷雞腿', grams: 150, kcal: 330, p: 30, c: 2, f: 22, ex: { prot: 3.5, oil: 1 } }
   ]);
   assert.equal(m.note, '配菜看不太清楚');
-  assert.deepEqual(normalizeMeal(null), { items: [], note: '' });
+  assert.deepEqual(m.skipped, ['空氣', '奇怪']);   // 沒名字的不算；有名字但不合理的要告訴使用者
+  assert.deepEqual(normalizeMeal(null), { items: [], note: '', skipped: [] });
 });
 
 test('AI 品項變成「食物」：改克數時營養素和六大類等比例換算', () => {

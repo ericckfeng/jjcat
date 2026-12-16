@@ -3,6 +3,7 @@
 // 選了類別就用手掌法先給一個粗估（標「估」），讓當天合計不是空的；之後再一筆一筆改，
 // 或匯出「待查表」（CSV＋照片）給 AI／營養師填，再匯入回填。
 // 記錄上存 lookup: { ref, amt, n, cat }，熱量是這一筆全部（大小 × 數量）的總量。
+import { readNumber } from './numtext.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -124,10 +125,8 @@ export function readFilledCsv(text) {
   const ci = { id: col('編號'), name: col('查到的名稱'), kcal: head.findIndex(h => h.includes('熱量') && !h.includes('粗估')), p: col('蛋白質'), f: col('脂肪'), c: col('碳水') };
   if (ci.kcal < 0) return { items: [], error: '找不到「熱量」這一欄' };
   const numOf = (v) => {
-    const s = String(v || '').replace(/[^\d.]/g, '');
-    if (!s) return null;
-    const n = Number(s);
-    return Number.isFinite(n) && n >= 0 && n <= 20000 ? n : null;
+    const n = readNumber(v);   // 「約 450」「450-500」「1.2k」都讀得懂
+    return n != null && n >= 0 && n <= 20000 ? n : null;
   };
   const items = [];
   rows.slice(headAt + 1).forEach(r => {

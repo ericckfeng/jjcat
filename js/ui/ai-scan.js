@@ -116,6 +116,10 @@ export function renderAiPhoto() {
   $('aiPhotoBtn').classList.toggle('hidden', Boolean(aiDraft.photo));
   if (aiDraft.photo) $('aiPhotoPreview').src = aiDraft.photo;
 }
+// AI 有列、但缺克數或數字不合理而沒收的：說出來，不要悄悄不見
+export function skippedText(out) {
+  return out.skipped && out.skipped.length ? '\n\n⚠ 這幾樣 AI 沒給克數（或數字不合理），沒有放進來，請自己用「查食物」或「自己輸入」補：' + out.skipped.join('、') : '';
+}
 export function clearAiResults() { if (aiDraft.items) { aiDraft.items = null; renderAiResults(); setBox('aiStatus', null, ''); } }
 export function renderAiResults() {
   const items = aiDraft.items;
@@ -283,7 +287,7 @@ export function setup() {
       aiDraft.checked = new Set(out.items.map((_, i) => i));
       renderAiResults();
       if (!out.items.length) setBox('aiStatus', 'err', 'AI 沒有認出食物。' + (out.note ? out.note : '請換個角度再拍，或用說的。'));
-      else setBox('aiStatus', 'info', '不對的可以取消打勾。' + (out.note ? out.note : ''));
+      else setBox('aiStatus', 'info', '不對的可以取消打勾。' + (out.note ? out.note : '') + skippedText(out));
     } catch (e) {
       setBox('aiStatus', 'err', aiErrorText(e));
       // AI 不能用（次數用完、太忙、網路）：照片和描述不要白拍，直接帶到「拍照記」存成待查
@@ -299,14 +303,14 @@ export function setup() {
   $('aiPhotoSaveBtn').addEventListener('click', () => savePhotoFile(aiDraft.photo));
   $('aiPasteReadBtn').addEventListener('click', () => {
     const out = mealFromPaste($('aiPasteText').value);
-    if (!out.items.length) { setBox('aiStatus', 'err', '讀不到 AI 的回答：請把 AI 回答的整段（表格）複製、貼上。AI 說「沒有食物」的話，換張照片或用說的再試。'); return; }
+    if (!out.items.length) { setBox('aiStatus', 'err', '讀不到 AI 的回答：請把 AI 回答的整段（表格）複製、貼上。AI 說「沒有食物」的話，換張照片或用說的再試。' + skippedText(out)); return; }
     aiDraft.items = out.items;
     aiDraft.source = aiDraft.photo ? 'photo' : 'text';
     aiDraft.checked = new Set(out.items.map((_, i) => i));
     renderAiResults();
     $('aiPasteText').value = '';
     $('aiPasteWrap').classList.add('hidden');
-    setBox('aiStatus', 'info', '不對的可以取消打勾，加入後還可以改克數。');
+    setBox('aiStatus', 'info', '不對的可以取消打勾，加入後還可以改克數。' + skippedText(out));
   });
   $('aiFallbackBtn').addEventListener('click', () => {
     const photo = aiDraft.photo;

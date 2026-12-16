@@ -36,7 +36,8 @@ npm run test:e2e       # 瀏覽器測試：舊版備份檔匯入相容性＋主�
 | 檔案 | 內容 |
 |---|---|
 | `index.html` | 所有畫面：首頁大按鈕、全螢幕輸入頁（`.screen`）、分頁（記錄／我的食物／趨勢／報告）、modal。**所有設定集中在右上 ⚙️ 設定**（`scr-settings` → 基本資料 `scr-profile`、每日目標 `scr-targets`、功能開關 `scr-features`、AI `scr-aikey`、資料與備份 `scr-data`、關於 `scr-about`）；新的設定放進這幾頁，不要再加到其他地方 |
-| `js/app.js` | 主程式：狀態、儲存、畫面渲染、事件、同步流程、小芽、睡眠 |
+| `js/app.js` | 進入點：依序呼叫各畫面的 `setup()`（綁事件），再啟動（讀資料、邀請碼、雲端登入、同步） |
+| `js/ui/*.js` | 畫面和事件（2026-12-16 從 `app.js` 拆出來，每個檔案開頭寫了負責什麼）：`core`（小工具、`state`／`ui`、`persist`、提示訊息、新增／刪除記錄）、`today`（首頁記錄、分頁、修改記錄）、`screens`（`openScreen`、歡迎頁、捷徑）、`food-pick`（查食物、購物車、套餐、外食小幫手、掃條碼）、`my-foods`（我的食物、食物資料庫）、`library`（共用資料庫、外食圖書館、投稿）、`photo-log`（拍照記、待查清單、估份量）、`label-calc`（照營養標示算）、`ai-scan`（AI 辨識）、`body-log`（體重、體脂機、喝水、運動、睡眠、血壓血糖）、`trends`（趨勢、照片牆）、`buddy`（小芽、小成就、週報）、`settings`、`report-page`（報告、叮嚀、備份）、`cloud-sync`、`beta`（邀請碼、意見回饋）。頂層只放宣告（都 `export`），綁事件寫在該檔的 `setup()`；別的檔案要改某個 `let` 變數用它的 `setXxx()`（ES module 不能改別的檔案的變數）。新檔案要加進 `app.js` 的 setup 順序和 `sw.js` 的 `CORE` |
 | `js/sync.js` | **純函式**：同步的逐筆合併 `mergeData()`（有單元測試） |
 | `js/body.js` | **純函式**：BMI／國健署分級、身體尺寸、睡眠時數計算 |
 | `js/mascot.js` | 小芽 SVG 與鼓勵訊息（`buildMascotMessages`、決定誰說哪一句的 `castMessages` 是純函式，有單元測試） |
@@ -56,7 +57,7 @@ npm run test:e2e       # 瀏覽器測試：舊版備份檔匯入相容性＋主�
 | `js/combos.js` | **純函式**：套餐（`combos`）：購物車 → 套餐（每樣存 `snapshot`）、選套餐時找回現在的食物（找不到用 snapshot）、合計、搜尋、排序（有單元測試） |
 | `js/packs.js` | **純函式**：食物資料庫（`foodPacks`）：試算表欄位對照、份量／規格拆解、表格 → 食物、找重複、資料庫檔與標準 CSV、查食物的搜尋與「同一個品項收成一組」；自己加到資料庫的（我的食物的 `packId`）合進畫面用的資料庫 `packsWithMine`、我的食物清單 `looseMine`、分享 `packFileWithMine`（整理工具和 App 共用，有單元測試） |
 | `tools/foodpack.html`、`tools/foodpack.js` | 食物資料庫整理工具（獨立頁面，不碰 App 的 localStorage）：試算表 → 資料庫檔，App「我的食物 → 匯入食物資料庫」讀進來。「🔑 管理者」區塊用發佈密碼（Apps Script `adminRows`／`adminSaveRows`／`adminPublish`）讀寫公測試算表的「外食圖書館總表」、直接發佈外食圖書館（名稱「外食圖書館」、整理者「飲控隨身記」固定） |
-| `js/barcode.js` | **純函式**：條碼：號碼整理、檢查碼、UPC／EAN 比對、在我的食物和食物資料庫找條碼、Open Food Facts 回應 → 我的食物表單（有單元測試）。拍照辨識（BarcodeDetector／ZXing）在 `app.js` |
+| `js/barcode.js` | **純函式**：條碼：號碼整理、檢查碼、UPC／EAN 比對、在我的食物和食物資料庫找條碼、Open Food Facts 回應 → 我的食物表單（有單元測試）。拍照辨識（BarcodeDetector／ZXing）在 `js/ui/food-pick.js` |
 | `js/foodbook.js` | **純函式**：AI 建檔小工具的提示詞與回傳格式、整理 AI 回傳、驗算提醒（熱量／公克、三大營養素、長條圖估讀）、匯出成資料庫檔（有單元測試） |
 | `tools/foodbook.html`、`tools/foodbook.js` | AI 建檔小工具（獨立頁面）：書頁照片／掃描 PDF（pdf.js）→ Gemini 讀數字，或「用你自己的 AI」（複製提示詞 → 貼回答）→ 對照照片校對 → 資料庫檔；進度存 IndexedDB `foodbook-tool` |
 | `js/achievements.js` | **純函式**：小成就（連續／累計記錄、喝水、量體重、睡眠、運動、體重前進），全部從記錄算、不存；哪些已經慶祝過存 `meta.badgesSeen`（有單元測試） |

@@ -15,6 +15,7 @@ import { setup as setupLabelCalc } from './ui/label-calc.js';
 import { setup as setupReportPage, buildPayload, lastReport } from './ui/report-page.js';
 import { setup as setupCloudSync, SILENT_FAIL, autoSyncOnOpen, cloudRun, renderSyncChip, renewOrMarkNeedAuth, setCloudStatus } from './ui/cloud-sync.js';
 import { setup as setupBeta, afterInviteGoogle, initInviteGate } from './ui/beta.js';
+import { setup as setupAiInbox } from './ui/ai-inbox.js';
 import { setup as setupLibrary, loadSharedPacks } from './ui/library.js';
 import * as cloud from './cloud.js';
 
@@ -34,6 +35,7 @@ setupMyFoods();
 setupCloudSync();
 setupBeta();
 setupLibrary();
+setupAiInbox();
 
 (async function init() {
   await loadState();

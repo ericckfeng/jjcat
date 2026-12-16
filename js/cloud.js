@@ -266,3 +266,37 @@ export async function downloadPhotos(pairs, onProgress = () => {}) {
 export async function deleteFile(fileId) {
   try { await api(API + '/files/' + fileId, { method: 'DELETE' }); } catch (e) { if (e.auth) throw e; }
 }
+
+/* ---------- AI 收件匣（js/inbox.js）：App 自己建的試算表，代理人用「試算表」連接器加列 ---------- */
+const SHEET_MIME = 'application/vnd.google-apps.spreadsheet';
+// 找 App 建的收件匣（drive.file 只看得到 App 自己建的；使用者自己建的同名檔案不會被找到）
+export async function findInbox(name) {
+  const f = await folders(false);
+  if (!f) return null;
+  return (await listFiles(`name=${qs(name)} and mimeType=${qs(SHEET_MIME)} and ${qs(f.root)} in parents and trashed=false`, 'id,name'))[0] || null;
+}
+// 上傳只有欄位名稱的 CSV，Google 轉成試算表
+export async function createInbox(name, csv) {
+  const f = await folders(true);
+  return createFile({ name, mimeType: SHEET_MIME, parents: [f.root] }, new Blob([csv], { type: 'text/csv' }));
+}
+// 第一個工作表 → CSV 文字；檔案被刪了回 null
+export async function readInbox(id) {
+  try {
+    return await (await api(API + '/files/' + id + '/export?mimeType=text%2Fcsv')).text();
+  } catch (e) {
+    if (/404|not found/i.test(String(e && e.message))) return null;
+    throw e;
+  }
+}
+// 給 AI 的說明（純文字檔，代理人的雲端硬碟連接器讀得到）：有就更新，沒有就建
+export async function writeGuide(name, text, fileId = null) {
+  const f = await folders(true);
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  let id = fileId;
+  if (!id) id = ((await listFiles(`name=${qs(name)} and ${qs(f.root)} in parents and trashed=false`, 'id'))[0] || {}).id;
+  if (id) {
+    try { return await updateFile(id, {}, blob); } catch (e) { if (!/404|not found/i.test(String(e && e.message))) throw e; }
+  }
+  return createFile({ name, mimeType: 'text/plain', parents: [f.root] }, blob);
+}

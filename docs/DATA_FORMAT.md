@@ -38,6 +38,7 @@
 | IndexedDB | 資料庫 `diet-tracker-shared` v1，store `packs`（Rev. 69 起） | 共用資料庫（管理者發佈、App 自動下載）：key＝管理者雲端硬碟的檔案 id，value＝和 `foodPacks` 一樣形狀的資料庫，多 `shared: true`。**只存在這台、不進同步檔**，換裝置時再下載。哪幾份、哪一版記在 `meta.shared` |
 | IndexedDB | 資料庫 `diet-tracker` v1，store `photos` | key＝飲食記錄的 `id`（第 1 張照片）或 `morePhotos` 裡的 key（第 2、3 張），value＝JPEG 的 data URL |
 | Google 雲端硬碟 | `飲控隨身記/飲控隨身記備份.json` | 同步資料（不含照片） |
+| Google 雲端硬碟 | `飲控隨身記/JJCAT 收件匣`（Google 試算表）、`飲控隨身記/JJCAT 給AI的說明.txt`（Rev. 81 起，開了收件匣才有） | AI 收件匣：App 建的試算表（只有 App 建的 drive.file 才看得到），使用者的 AI 代理人用「試算表」連接器加列，App 匯出 CSV 讀回來；說明檔給代理人讀（欄位、目標、我的食物、叮嚀），一天更新一次。欄位見 `js/inbox.js` 的 `INBOX_HEAD`；App 不改試算表內容 |
 | Google 雲端硬碟 | `飲控隨身記/照片/<photoKey>.jpg` | 照片，`appProperties.itemId` = photoKey（第 2、3 張就是 `morePhotos` 裡的 key） |
 
 ## `state` 結構（localStorage `diet_tracker_v2`）
@@ -215,6 +216,8 @@
 
 ### meta（只存在這台裝置）
 
+- `meta.inbox`（Rev. 81 起）：AI 收件匣 `{ on, id: 試算表檔案 id, guideId: 說明檔 id, guideAt, checkedAt }`。每台各自開關（換裝置要再按一次「開啟收件匣」，會找到原本那一份，不會再建一份）。
+
 `deviceId`、`welcomed`（true＝這台裝置已經選過歡迎畫面的開始方式）、`ai: { key, at }`（使用者自己的 Gemini API Key；**只存在這台裝置，絕不能放進同步檔或備份檔**，有 e2e 測試檢查）、`badgesSeen`（2026-11-22 起，這台裝置已經慶祝過的小成就 id；成就本身從記錄算，不存）、`aiPaste`（2026-11-22 起，true＝開了「用自己的 AI App」：不用 Key，照片和說明交給分享選單、使用者貼回 AI 的回答）、`weeklySeen`（已看過的小芽週報，值是那週週一的日期）、`invite`（Rev. 63 起，公測邀請碼：`{ code, name, at, rev, lastCheck, locked?, reason? }`＝用哪個碼、哪天、哪一版 Rev 加入、上次確認時間，被停用時 `locked`；`{ legacy: true, at, rev }`＝有邀請碼之前就在用的裝置）、`inviteFails`（輸錯次數 `{ n, until }`）、`contribStats`（Rev. 74 起，`{ sent, approved: [被採用那筆的投稿日期], at }`，熱心貢獻者小成就用，向試算表問來的）、`creditName`（投稿時填的暱稱，下次預填）、`contribs`（Rev. 69 起，`{ 我的食物id: 推薦的時間 }`，這台推薦過給外食圖書館的）、`shared`（Rev. 69 起，共用資料庫：`{ files: { 檔案id: { version, id, name, n } }, checkedAt }`，大約每 12 小時向管理者的試算表問一次新版）、`backupSnoozeUntil`（Rev. 60 起，首頁備份提醒按「晚點」到什麼時候，毫秒）、`eatoutRecent`（Rev. 56 起，外食點餐小幫手最近選過的店家，最多 5 家，只存本機）、`fontSize`（`m`/`l`/`xl`）、`mascot`（false＝關閉小芽）、`cat`／`doc`（Rev. 43 起，小貓／營養師有沒有勾；沒設過就跟著 `mascot`）、`docSeen: { date, keys }`（營養師今天已經說過的提醒，一天最多 2 句）、`lastCheer`、`installHintDismissed`、`lastBackup`、`photoVer`（`{ entryId: 本機照片的 photoKey }`）、`cloud: { linked, email, auto, lastSync, lastBackup, knownModified, dirty, needAuth, blockedRev }`（`blockedRev`：Rev. 39 起，雲端資料要求的最低版本比這台新，暫停同步中）。`deviceName`（Rev. 39 起，使用者幫這台取的名字，空的就用「iPhone」「Mac 電腦」等）。`party: { tpl, counts: { 代碼: 數量 }, at, weigh, photos: { 代碼: true }, grams: { 代碼: 公克 } }`（v37 起；Rev. 43 拿掉吃到飽畫面後，開 App 時若還有就問一次：記到開始那天的那一餐，或確認兩次後刪掉。吃到飽速記還沒記下來的數量、秤重模式開關、秤重照（暫存在 IndexedDB `party_<代碼>`）與一顆的重量；按「記下來」後全部刪除）。
 
 ## 匯出／同步檔案格式
@@ -226,6 +229,7 @@
 - **最上層 `libraryOff`**（Rev. 69 起）：外食圖書館沒勾的店家 `{ updatedAt, brands: [店家名稱] }`。物件形狀，較新的勝出。預設空的＝全部勾選，之後新增的店也是勾選的。只影響查食物、外食小幫手列哪些店（`pickedPacks()`）；記錄來源、套餐、條碼還是找全部的。
 - **最上層 `betaInvite`**（Rev. 66 起）：公測邀請碼的雲端備份，`{ code, name, updatedAt }`（用邀請碼加入的）或 `{ legacy: true, updatedAt }`（有邀請碼之前就在用的）。物件形狀，照規則合併（較新的勝出）。新裝置、重裝後在邀請碼畫面用 Google 登入，取回的資料有這一份就用它向試算表登記，不用再輸入；沒有這份但有記錄的，當舊用戶放行。這台被停用（`meta.invite.locked`）不寫；別台後來換了新號碼（雲端較新）不蓋掉。舊版 App 會原樣保留。
   - 這是第一個最上層新資料，但**只是資訊**：v9 以前的 App 同步時會丟掉它，不影響任何記錄，新版裝置下次同步會再寫回去，所以不用等 11/26。
+- **最上層 `inboxDone`**（Rev. 81 起）：AI 收件匣裡已經處理過的列 `[{ id: 列的編號, action: 'logged'｜'skipped', updatedAt }]`。清單形狀，照規則 5 合併（兩台裝置聯集，同一列不會在兩台各記一次）。編號是試算表的「編號」欄，AI 沒填時用內容算（`rowKey`）。舊版 App 會原樣保留。從收件匣記的飲食記錄多 `inbox: '寫入者'`（例如 `Claude`），和 `grams`、`time`（吃的時間）。
 - **最上層 `minRev`**（Rev. 39 起）：`{ rev, updatedAt }`，見相容性規則 9。目前沒有寫入（`DATA_MIN_REV = 0`）。
 - **匯入**（`mergeImport()`）接受以上所有版本；其他最上層資料只從本 App 的檔案（`app: 'diet-tracker'`）照同步規則合併，最早的 v1 檔不會帶入，以及最早的 v1 格式，一律「合併」，相同 `id` 不重複。
 

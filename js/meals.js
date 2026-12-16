@@ -155,13 +155,14 @@ export function entryPortion(item) {
   return { field: 'multiplier', unit: 'serving', amount: pos(item && item.multiplier) || 1 };
 }
 
-// 份量從 from 改成 to：熱量、三大營養素、六大類、纖維照比例換算（沒有值的維持沒有）
+// 份量從 from 改成 to：熱量、三大營養素、六大類、纖維、糖、鈉照比例換算（沒有值的維持沒有）
 export function scaleEntry(nutr, from, to) {
   const k = Number(to) / Number(from);
   const out = { kcal: 0, p: null, c: null, f: null, ex: null };
   if (!(k > 0) || !Number.isFinite(k)) return { ...out, ...nutr };
   out.kcal = Math.round((Number(nutr.kcal) || 0) * k);
-  ['p', 'c', 'f', 'fiber'].forEach(x => { if (nutr[x] != null && nutr[x] !== '') out[x] = r1(Number(nutr[x]) * k); });
+  ['p', 'c', 'f', 'fiber', 'sugar'].forEach(x => { if (nutr[x] != null && nutr[x] !== '') out[x] = r1(Number(nutr[x]) * k); });
+  if (nutr.na != null && nutr.na !== '') out.na = Math.round(Number(nutr.na) * k);   // 鈉是毫克，取整數
   if (nutr.ex) {
     EX_KEYS.forEach(x => {
       const v = r1((Number(nutr.ex[x]) || 0) * k);
@@ -179,4 +180,19 @@ export function renamePortion(name, field, amount) {
   if (field === 'grams') return n.replace(/(\s)\d+(?:\.\d+)?g(（熟重）)?$/, (m, sp, ck) => sp + a + 'g' + (ck || ''));
   if (field === 'servings') return n.replace(/(\s)\d+(?:\.\d+)? 份$/, (m, sp) => sp + a + ' 份');
   return n;
+}
+
+// 以前的記錄沒有存鈉、糖（Rev. 84 以前）：從原本的食物和吃的量回頭算（讀取時算，不改記錄）。
+// food：記錄原本的食物（衛福部、我的食物、資料庫）；算出來的熱量和記錄差太多（被手動改過）就不算，免得算錯。
+// 回傳 { na, sugar }（食物沒有那一項的是 null）；算不出來回 null
+export function sodiumSugarFrom(item, food, { nutrientsFor, servingNutrients }) {
+  if (!item || !food) return null;
+  let n = null;
+  if (Number(item.servings) > 0 && food.perServing) n = servingNutrients(food, item.servings);
+  else if (Number(item.grams) > 0 && food.per100g) n = nutrientsFor(food, item.grams, item.weighed === 'cooked' ? 'cooked' : 'asis');
+  if (!n) return null;
+  const kcal = Number(item.kcal) || 0;
+  if (Math.abs((n.kcal || 0) - kcal) > Math.max(5, kcal * 0.05)) return null;
+  if (n.na == null && n.sugar == null) return null;
+  return { na: n.na ?? null, sugar: n.sugar ?? null };
 }

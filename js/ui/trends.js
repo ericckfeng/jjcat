@@ -39,6 +39,13 @@ export function rangeStats(dates) {
     avgFiber: avg(totals.filter(t => t.fiberItems > 0), t => t.fiber),
     fiberDays: totals.filter(t => t.fiberItems > 0).length,
     fiberShare: logged.length ? totals.reduce((a, t) => a + t.fiberItems, 0) / logged.reduce((a, t) => a + t.count, 0) : 0,
+    // 鈉、糖：和纖維一樣，只算有資料的記錄
+    avgNa: avg(totals.filter(t => t.naItems > 0), t => t.na),
+    naDays: totals.filter(t => t.naItems > 0).length,
+    naShare: logged.length ? totals.reduce((a, t) => a + t.naItems, 0) / logged.reduce((a, t) => a + t.count, 0) : 0,
+    avgSugar: avg(totals.filter(t => t.sugarItems > 0), t => t.sugar),
+    sugarDays: totals.filter(t => t.sugarItems > 0).length,
+    sugarShare: logged.length ? totals.reduce((a, t) => a + t.sugarItems, 0) / logged.reduce((a, t) => a + t.count, 0) : 0,
     weights,
     avgWater: waters.length ? waters.reduce((a, b) => a + b, 0) / waters.length : null,
     exMinTotal: exMins.reduce((a, b) => a + b, 0),

@@ -16,6 +16,13 @@ const EXTRA_MEASURES = MEASURES.filter(m => m.key !== 'weight' && m.key !== 'wai
 
 const WEEK = '日一二三四五六';
 // 膳食纖維只算有纖維資料的記錄（衛福部資料、我的食物），所以要說明涵蓋多少
+// 鈉：國健署建議每天不超過 2400 毫克（＝鹽 6 克）
+export const NA_LIMIT = 2400;
+// 鈉、糖一樣只算有資料的記錄
+function coverNote(days, share) {
+  const pct = Math.round(share * 100);
+  return days + ' 天有資料・只算 ' + pct + '% 的記錄' + (pct < 100 ? '，實際會更多' : '');
+}
 function fiberNote(s) {
   const pct = Math.round(s.fiberShare * 100);
   return s.fiberDays + ' 天有資料・只算 ' + pct + '% 的記錄' + (pct < 100 ? '，實際會更多' : '');
@@ -194,6 +201,8 @@ export async function buildReportHTML(ctx, opts) {
     h += stat('熱量配比（實際）', shareText(intakeShare(s.avgMacro)), gs ? '目標 ' + shareText(gs) : '');
     h += stat('營養素有填', s.macroDays + ' 天', '僅計入有填的記錄');
     if (s.fiberDays) h += stat('平均膳食纖維', fmt(s.avgFiber, 1) + ' g', fiberNote(s));
+    if (s.naDays) h += stat('平均鈉', fmt(s.avgNa) + ' mg', '建議不超過 ' + fmt(NA_LIMIT) + ' mg・' + coverNote(s.naDays, s.naShare));
+    if (s.sugarDays) h += stat('平均糖', fmt(s.avgSugar, 1) + ' g', (s.avgKcal ? '約佔熱量 ' + Math.round(s.avgSugar * 4 / s.avgKcal * 100) + '%・' : '') + coverNote(s.sugarDays, s.sugarShare) + '（標示的糖含天然的糖）');
     h += '</div>';
   }
 
@@ -204,6 +213,9 @@ export async function buildReportHTML(ctx, opts) {
   h += '<h2>每日總表</h2><div class="tw"><table><thead><tr><th>日期</th><th>熱量</th>';
   if (anyMacro) MACRO_KEYS.forEach(k => { h += `<th>${MACRO_META[k].label}</th>`; });
   if (anyMacro) h += '<th>配比%<br>P/C/F</th>';
+  const anyNa = s.naDays > 0, anySugar = s.sugarDays > 0;
+  if (anyNa) h += '<th>鈉(mg)</th>';
+  if (anySugar) h += '<th>糖(g)</th>';
   if (anyEx) EX_KEYS.forEach(k => { h += `<th>${EX_META[k].short}</th>`; });
   if (cols.weight) h += '<th>體重</th>';
   if (cols.bmi) h += '<th>BMI</th>';
@@ -220,6 +232,8 @@ export async function buildReportHTML(ctx, opts) {
   h += `<tr class="tgt"><td class="l">目標${plans.length > 1 ? '（' + fmtMD(plans[plans.length - 1].from) + ' 起）' : ''}</td><td>${fmt(tg.kcal)}</td>`;
   if (anyMacro) MACRO_KEYS.forEach(k => { h += `<td>${tg[k] ? fmt(tg[k], 1) : ''}</td>`; });
   if (anyMacro) { const gs = goalShare(tg); h += `<td>${gs ? MACRO_KEYS.map(k => gs[k]).join('/') : ''}</td>`; }
+  if (anyNa) h += `<td>&lt;${fmt(NA_LIMIT)}</td>`;
+  if (anySugar) h += '<td></td>';
   if (anyEx) EX_KEYS.forEach(k => { h += `<td>${tg.ex && tg.ex[k] ? fmt(tg.ex[k], 1) : ''}</td>`; });
   if (cols.weight) h += `<td>${tg.weight ? tg.weight : ''}</td>`;
   if (cols.bmi) h += '<td>18.5–24</td>';
@@ -240,6 +254,8 @@ export async function buildReportHTML(ctx, opts) {
     h += `<td class="${!empty && t.kcal > tgd.kcal ? 'over' : ''}">${empty ? '–' : fmt(t.kcal)}${t.pending ? '*' : ''}</td>`;
     if (anyMacro) MACRO_KEYS.forEach(k => { h += `<td class="${cmpClass(t.macroItems ? t[k] : null, tgd[k], false)}">${t.macroItems ? fmt(t[k], 1) : ''}</td>`; });
     if (anyMacro) { const sh = t.macroItems ? intakeShare(t) : null; h += `<td>${sh ? MACRO_KEYS.map(k => sh[k]).join('/') : ''}</td>`; }
+    if (anyNa) h += `<td class="${t.naItems && t.na > NA_LIMIT ? 'over' : ''}">${t.naItems ? fmt(t.na) : ''}</td>`;
+    if (anySugar) h += `<td>${t.sugarItems ? fmt(t.sugar, 1) : ''}</td>`;
     if (anyEx) EX_KEYS.forEach(k => { h += `<td class="${cmpClass(t.exItems ? t.ex[k] : null, tgd.ex && tgd.ex[k], k === 'veg' || k === 'fruit' || k === 'dairy')}">${t.exItems ? fmt(t.ex[k], 1) : ''}</td>`; });
     if (cols.weight) h += `<td>${dd.weight ?? ''}</td>`;
     if (cols.bmi) { const b = calcBmi(dd.weight, height); h += `<td class="${b != null && (b >= 24 || b < 18.5) ? 'under' : ''}">${b ?? ''}</td>`; }
@@ -256,6 +272,9 @@ export async function buildReportHTML(ctx, opts) {
   // 平均列
   h += `<tr class="avg"><td class="l">平均</td><td>${s.avgKcal != null ? fmt(s.avgKcal) : ''}</td>`;
   if (anyMacro) MACRO_KEYS.forEach(k => { h += `<td>${s.avgMacro[k] != null ? fmt(s.avgMacro[k], 1) : ''}</td>`; });
+  if (anyMacro) { const sh = s.macroDays ? intakeShare(s.avgMacro) : null; h += `<td>${sh ? MACRO_KEYS.map(k => sh[k]).join('/') : ''}</td>`; }
+  if (anyNa) h += `<td class="${s.avgNa > NA_LIMIT ? 'over' : ''}">${s.avgNa != null ? fmt(s.avgNa) : ''}</td>`;
+  if (anySugar) h += `<td>${s.avgSugar != null ? fmt(s.avgSugar, 1) : ''}</td>`;
   if (anyEx) EX_KEYS.forEach(k => { h += `<td>${s.avgEx[k] != null ? fmt(s.avgEx[k], 1) : ''}</td>`; });
   if (cols.weight) h += '<td></td>';
   if (cols.bmi) h += '<td></td>';
@@ -387,6 +406,8 @@ export function buildReportText(ctx, opts) {
   }
   if (plans.length > 1) lines.push('處方有改過（每天對照當天的）：' + plans.map(p => planText(p, fmt, fmtMD)).join('；'));
   if (s.fiberDays) lines.push('膳食纖維平均 ' + fmt(s.avgFiber, 1) + ' g（' + fiberNote(s) + '）');
+  if (s.naDays) lines.push('鈉平均 ' + fmt(s.avgNa) + ' mg（建議不超過 ' + fmt(NA_LIMIT) + '；' + coverNote(s.naDays, s.naShare) + '）');
+  if (s.sugarDays) lines.push('糖平均 ' + fmt(s.avgSugar, 1) + ' g（' + coverNote(s.sugarDays, s.sugarShare) + '）');
   if (s.exDays) {
     lines.push('六大類平均份數：' + EX_KEYS.map(k => EX_META[k].short + ' ' + fmt(s.avgEx[k], 1) + (tg.ex && tg.ex[k] ? '/' + fmt(tg.ex[k], 1) : '')).join('、'));
   }

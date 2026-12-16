@@ -198,7 +198,7 @@ export function applyLabelResult(prefix, lb) {
     const per = lb.servingG ? '每份 ' + lb.servingG + ' 公克' + (lb.servings ? '、這包有 ' + lb.servings + ' 份' : '') + '。' : '';
     const kj = lb.kj ? '（標示是 ' + lb.kj + ' 千焦耳，已換成大卡）' : '';
     if (lb.servingG) {
-      fillLabelCalc(prefix, { label: { g: lb.servingG, kcal: lb.kcal, p: lb.p, c: lb.c, f: lb.f } });
+      fillLabelCalc(prefix, { label: { g: lb.servingG, kcal: lb.kcal, p: lb.p, c: lb.c, f: lb.f, sugar: lb.sugar, na: lb.na } });
       if (!$(prefix + '-lb-eat').value) $(prefix + '-lb-eat').value = lb.servingG;
       applyLabelCalc(prefix);
       setBox(note, 'info', 'AI 讀到：' + per + '每份 ' + lb.kcal + ' 大卡' + kj + '。請對照包裝確認；吃的不是 1 份就改「我吃了幾克」。');

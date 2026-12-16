@@ -2,15 +2,15 @@
 // （從 js/app.js 拆出來；app.js 只負責依序啟動）
 import { EX_META, MACRO_KEYS, MACRO_META, MEAL_META } from '../nutrition.js';
 import { isGlutinous, energyDensity, searchFoods, cookConversion, GRAM_PRESETS, nutrientsFor, baseGrams } from '../foods.js';
-import { sumNutr } from '../meals.js';
+import { sumNutr, sodiumSugarFrom } from '../meals.js';
 import { searchMine, isPerServing, servingText, servingKcal, servingNutrients } from '../myfoods.js';
 import { normalizeBarcode, checkDigitOk, findByBarcode, offUrl, offToForm } from '../barcode.js';
 import { comboSummary, comboTotals, sortCombos, resolveCombo, comboFromCart } from '../combos.js';
 import { bankMacros } from '../bank.js';
 import { macroOutlook, brandsOf, mealBudget, suggestMeals } from '../eatout.js';
-import { $, cleanEx, dayTotals, esc, fmt, now, nowTime, openConfirm, persist, persistLocal, savePhoto, showError, showToast, state, todayStr, tombstone, touch, ui, uid } from './core.js';
+import { $, cleanEx, dayTotals, setSodiumSugarDeriver, esc, fmt, now, nowTime, openConfirm, persist, persistLocal, savePhoto, showError, showToast, state, todayStr, tombstone, touch, ui, uid } from './core.js';
 import { closeScreen, openScreen, screenStack } from './screens.js';
-import { askWhen, bankFor, renderAll } from './today.js';
+import { askWhen, bankFor, entrySourceFood, renderAll } from './today.js';
 import { allPacks, customFoods, foodFilter, foodMode, foodPack, isMine, myLoose, openMyFood, pickedPacks, renderFoodFilter, renderFoodMine, renderFoodPacks, setFoodMode } from './my-foods.js';
 import { aiKey, setBox } from './ai-scan.js';
 import { gapHint } from './settings.js';
@@ -172,6 +172,8 @@ export function cartEntryFor(food, g, weighed) {
     else if (pk) Object.assign(entry, packLink(food, pk));
     else if (food.id) entry.customFoodId = food.id;
     if (n.fiber != null) entry.fiber = n.fiber;
+    if (n.sugar != null) entry.sugar = n.sugar;
+    if (n.na != null) entry.na = n.na;
     return { weighed: 'asis', entry };
   }
   const cooked = Boolean(cookConversion(food)) && weighed === 'cooked';
@@ -184,6 +186,8 @@ export function cartEntryFor(food, g, weighed) {
   else if (pk) Object.assign(entry, packLink(food, pk));
   else if (food.id) entry.foodId = food.id;
   if (n.fiber != null) entry.fiber = n.fiber;
+  if (n.sugar != null) entry.sugar = n.sugar;
+  if (n.na != null) entry.na = n.na;
   if (food.ai) entry.ai = food.ai;   // AI 估算的（'photo' 拍照／'text' 用說的）
   if (cooked) entry.weighed = 'cooked';
   return { weighed: cooked ? 'cooked' : 'asis', entry };
@@ -550,7 +554,20 @@ export function storeCombo(combo, old) {
 export function setManualBarcode(v) { manualBarcode = v; return v; }
 
 // 綁定事件、填入固定的畫面內容（app.js 啟動時依序呼叫）
+// 記錄原本的食物：衛福部（要先載入 tfda_foods.json）、我的食物、資料庫
+let tfdaById = null;
+export function sourceFoodOf(it) {
+  if (it.foodId) {
+    if (!foodDB) return null;
+    if (!tfdaById) tfdaById = new Map(foodDB.foods.map(f => [f.id, f]));
+    return tfdaById.get(it.foodId) || null;
+  }
+  return entrySourceFood(it);
+}
+
 export function setup() {
+  // 以前沒存鈉、糖的記錄：從原本的食物回頭算（報告產生前會先載入衛福部資料）
+  setSodiumSugarDeriver((it) => sodiumSugarFrom(it, sourceFoodOf(it), { nutrientsFor, servingNutrients }));
   $('foodSearch').addEventListener('input', renderFoodResults);
   $('foodResults').addEventListener('click', (e) => {
     const row = e.target.closest('[data-food-id]');

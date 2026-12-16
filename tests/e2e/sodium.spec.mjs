@@ -1,0 +1,56 @@
+// 報告的鈉和糖：新記的存在記錄上；以前的記錄從原本的食物回頭算；每日總表每一列格子數一樣（欄位不錯位）
+import { test, expect } from '@playwright/test';
+import { openApp, appState, closeScreens } from './helpers.mjs';
+
+test('報告列平均鈉、糖和每天的欄位；超過 2400 mg 標紅；以前沒存的從衛福部資料回頭算', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('diet_tracker_v2')) return;
+    const iso = (n) => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    localStorage.setItem('diet_tracker_v2', JSON.stringify({
+      targets: { kcal: 1600, p: 80, c: 200, f: 53, ex: {} }, targetsAt: 1,
+      logs: {
+        // 新的記錄：存了鈉、糖
+        [iso(-1)]: [{ id: 'n1', name: '泡麵', kcal: 450, meal: 'lunch', p: 9, c: 60, f: 19, na: 2600, sugar: 4, multiplier: 1, updatedAt: 1 }],
+        // 以前的記錄：衛福部的開心果 30 克，沒存鈉、糖 → 回頭算 139 mg、1.9 g
+        [iso(-2)]: [{ id: 'o1', name: '開心果 30g', kcal: 172, meal: 'snack', p: 6.7, c: 6, f: 15.8, foodId: 'C0710101', grams: 30, multiplier: 1, updatedAt: 1 },
+          { id: 'o2', name: '拍照待查', kcal: 0, meal: 'lunch', pending: true, multiplier: 1, updatedAt: 1 }]
+      },
+      meta: { welcomed: true }
+    }));
+  });
+  await openApp(page);
+  await page.click('.mobile-nav-tab[data-tab=report]');
+  await page.click('[data-days="7"]');
+  await page.click('#genReportBtn');
+  const rpt = page.locator('#reportArea');
+  await expect(rpt).toContainText('平均鈉');
+  await expect(rpt).toContainText('1,370 mg');   // (2600 + 139) / 2 天
+  await expect(rpt).toContainText('建議不超過 2,400 mg');
+  await expect(rpt).toContainText('平均糖');
+  await expect(rpt.locator('th', { hasText: '鈉(mg)' })).toHaveCount(1);
+  await expect(rpt.locator('td.over', { hasText: '2,600' })).toHaveCount(1);
+  await expect(rpt.locator('td', { hasText: /^139$/ })).toHaveCount(1);
+  // 每一列的格子數都和標題一樣
+  const counts = await rpt.locator('table').first().evaluate(t => [...t.rows].map(r => [...r.cells].length));
+  expect(new Set(counts).size).toBe(1);
+  // 以前的記錄沒有被改（讀的時候算）
+  const old = (await appState(page)).logs;
+  expect(Object.values(old).flat().find(x => x.id === 'o1').na).toBeUndefined();
+});
+
+test('營養標示填了糖、鈉：記下來存在記錄上', async ({ page }) => {
+  await openApp(page);
+  await page.click('[data-screen=scr-manual]');
+  await page.fill('#foodNameInput', '洋芋片');
+  await page.click('#add-lb summary');
+  await page.fill('#add-lb-g', '30');
+  await page.fill('#add-lb-kcal', '160');
+  await page.fill('#add-lb-sugar', '1');
+  await page.fill('#add-lb-na', '150');
+  await page.fill('#add-lb-eat', '45');
+  await expect(page.locator('#add-lb-out')).toContainText('鈉 225 毫克');
+  await page.click('#scr-manual .scr-foot button');
+  const d = await page.evaluate(() => window.__dietApp.ui.date);
+  const it = (await appState(page)).logs[d][0];
+  expect([it.kcal, it.sugar, it.na]).toEqual([240, 1.5, 225]);
+});

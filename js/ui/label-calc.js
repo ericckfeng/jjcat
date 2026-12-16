@@ -12,7 +12,7 @@ import { customFoods } from './my-foods.js';
 import { aiKey, aiPasteOn, applyLabelResult, readLabelByAi, savePhotoFile, setBox, shareToAi } from './ai-scan.js';
 /* ---------------- 照營養標示算（自己輸入、修改記錄都有） ---------------- */
 // 標示寫「每 35 克 100 大卡」、吃了 7 克 → 自動算好填進熱量和營養素，不用拿計算機
-export const LB_FIELDS = [['kcal', '熱量（大卡）'], ['p', '蛋白質（克）'], ['f', '脂肪（克）'], ['c', '碳水（克）']];
+export const LB_FIELDS = [['kcal', '熱量（大卡）'], ['p', '蛋白質（克）'], ['f', '脂肪（克）'], ['c', '碳水（克）'], ['sugar', '糖（克）'], ['na', '鈉（毫克）']];
 export function labelPhotoText() { return aiKey() ? '📷 拍營養標示，AI 幫我填（照片會一起存）' : aiPasteOn() ? '📷 拍營養標示（可以傳給你的 AI App 讀）' : '📷 拍營養標示（照片會跟這筆一起存）'; }
 export let addLabelByAi = false;
    // 這次「自己輸入」有用 AI 讀營養標示（存成我的食物時記來源）
@@ -62,7 +62,7 @@ export function labelCalcHTML(prefix) {
 }
 export function readLabel(prefix) {
   const v = (k) => $(prefix + '-lb-' + k).value.trim();
-  return { g: v('g'), kcal: v('kcal'), p: v('p'), c: v('c'), f: v('f'), eat: v('eat') };
+  return { g: v('g'), kcal: v('kcal'), p: v('p'), c: v('c'), f: v('f'), sugar: v('sugar'), na: v('na'), eat: v('eat') };
 }
 export function applyLabelCalc(prefix) {
   const l = readLabel(prefix);
@@ -73,7 +73,8 @@ export function applyLabelCalc(prefix) {
   MACRO_KEYS.forEach(k => { if (r[k] != null) $(prefix + '-' + k).value = r[k]; });
   if (prefix === 'add') { setPortion(1); $('addMore').open = true; $('addNutrDetails').open = true; }   // 算出來的就是吃的量
   if (prefix === 'edit' && editPortion && editPortion.field === 'grams') { $('editPortionInput').value = l.eat; rebaseEditPortion(); }
-  const parts = [r.kcal + ' 大卡'].concat(['p', 'f', 'c'].filter(k => r[k] != null).map(k => MACRO_META[k].label + ' ' + r[k] + ' 克'));
+  const parts = [r.kcal + ' 大卡'].concat(['p', 'f', 'c'].filter(k => r[k] != null).map(k => MACRO_META[k].label + ' ' + r[k] + ' 克'))
+    .concat(r.sugar != null ? ['糖 ' + r.sugar + ' 克'] : []).concat(r.na != null ? ['鈉 ' + Math.round(r.na) + ' 毫克'] : []);
   out.textContent = '＝ ' + parts.join('、') + (prefix === 'add' ? '（已填進下面）' : '（已填好）');
 }
 // 這筆要存的標示資料：算得出來才存（之後可以再改、也能變成「我的食物」）
@@ -81,12 +82,17 @@ export function labelExtra(prefix, mult) {
   const l = readLabel(prefix);
   if (!scaleLabel(l, l.eat)) return null;
   const label = { g: Number(l.g), kcal: Number(l.kcal) };
-  ['p', 'c', 'f'].forEach(k => { if (l[k] !== '') label[k] = Number(l[k]); });
-  return { label, grams: Math.round(Number(l.eat) * mult * 10) / 10 };
+  ['p', 'c', 'f', 'sugar', 'na'].forEach(k => { if (l[k] !== '') label[k] = Number(l[k]); });
+  // 糖、鈉存在記錄上（報告要合計）；吃了幾份照 mult 算
+  const r = scaleLabel(l, l.eat);
+  const out = { label, grams: Math.round(Number(l.eat) * mult * 10) / 10 };
+  if (r.sugar != null) out.sugar = Math.round(r.sugar * mult * 10) / 10;
+  if (r.na != null) out.na = Math.round(r.na * mult);
+  return out;
 }
 export function fillLabelCalc(prefix, item) {
   const lb = item && item.label;
-  ['g', 'kcal', 'p', 'c', 'f'].forEach(k => { $(prefix + '-lb-' + k).value = lb && lb[k] != null ? lb[k] : ''; });
+  ['g', 'kcal', 'p', 'c', 'f', 'sugar', 'na'].forEach(k => { $(prefix + '-lb-' + k).value = lb && lb[k] != null ? lb[k] : ''; });
   $(prefix + '-lb-eat').value = lb && item.grams != null ? item.grams : '';
   $(prefix + '-lb-out').textContent = '';
   setBox(prefix + '-lb-note', null, '');

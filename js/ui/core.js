@@ -78,9 +78,16 @@ export function deriveFromEx(ex) {
   });
   return { kcal: Math.round(t.kcal), p: r1(t.p), c: r1(t.c), f: r1(t.f) };
 }
+// 一筆記錄的鈉、糖：有存就用存的；以前沒存的（Rev. 84 以前）交給 food-pick.js 註冊的函式從原本的食物回頭算
+export let sodiumSugarDeriver = null;
+export function setSodiumSugarDeriver(fn) { sodiumSugarDeriver = fn; }
+export function itemSodiumSugar(it) {
+  if (it.na != null || it.sugar != null) return { na: it.na ?? null, sugar: it.sugar ?? null };
+  return sodiumSugarDeriver ? sodiumSugarDeriver(it) : null;
+}
 export function dayTotals(date) {
   const list = state.logs[date] || [];
-  const t = { kcal: 0, p: 0, c: 0, f: 0, fiber: 0, fiberItems: 0, ex: {}, macroItems: 0, exItems: 0, pending: 0, count: list.length, meals: {} };
+  const t = { kcal: 0, p: 0, c: 0, f: 0, fiber: 0, fiberItems: 0, na: 0, naItems: 0, sugar: 0, sugarItems: 0, ex: {}, macroItems: 0, exItems: 0, pending: 0, count: list.length, meals: {} };
   EX_KEYS.forEach(k => { t.ex[k] = 0; });
   MEAL_KEYS.forEach(k => { t.meals[k] = 0; });
   list.forEach(it => {
@@ -93,9 +100,13 @@ export function dayTotals(date) {
     if (it.ex) { t.exItems++; EX_KEYS.forEach(k => { t.ex[k] += it.ex[k] || 0; }); }
     // 膳食纖維：只有衛福部資料、我的食物有填的記錄才有（fiber），其他記錄不知道
     if (it.fiber != null) { t.fiberItems++; t.fiber += it.fiber || 0; }
+    // 鈉、糖：一樣只算有資料的記錄（查食物、我的食物、資料庫、營養標示）
+    const ns = itemSodiumSugar(it);
+    if (ns && ns.na != null) { t.naItems++; t.na += Number(ns.na) || 0; }
+    if (ns && ns.sugar != null) { t.sugarItems++; t.sugar += Number(ns.sugar) || 0; }
     if (it.pending) t.pending++;
   });
-  t.p = r1(t.p); t.c = r1(t.c); t.f = r1(t.f); t.fiber = r1(t.fiber);
+  t.p = r1(t.p); t.c = r1(t.c); t.f = r1(t.f); t.fiber = r1(t.fiber); t.na = Math.round(t.na); t.sugar = r1(t.sugar);
   EX_KEYS.forEach(k => { t.ex[k] = r1(t.ex[k]); });
   return t;
 }

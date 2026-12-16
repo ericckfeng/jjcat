@@ -160,3 +160,25 @@ test('名稱後面的份量跟著改', () => {
   assert.equal(renamePortion('我改過的名字', 'grams', 200), '我改過的名字');
   assert.equal(renamePortion('滷肉飯', 'multiplier', 2), '滷肉飯');
 });
+
+import { sodiumSugarFrom } from '../../js/meals.js';
+import { nutrientsFor, scaleLabel } from '../../js/foods.js';
+import { servingNutrients } from '../../js/myfoods.js';
+test('改份量：糖、鈉也照比例（鈉取整數）', () => {
+  const r = scaleEntry({ kcal: 100, sugar: 5, na: 333 }, 1, 1.5);
+  assert.deepEqual([r.sugar, r.na], [7.5, 500]);
+});
+test('以前的記錄回頭算鈉、糖：從食物和吃的量；熱量對不上（手動改過）不算', () => {
+  const food = { per100g: { kcal: 572.7, p: 22.4, f: 52.7, c: 20.1, sugar: 6.2, na: 462 } };
+  const fn = { nutrientsFor, servingNutrients };
+  assert.deepEqual(sodiumSugarFrom({ kcal: 172, grams: 30 }, food, fn), { na: 139, sugar: 1.9 });
+  assert.equal(sodiumSugarFrom({ kcal: 300, grams: 30 }, food, fn), null);   // 熱量被改過
+  assert.equal(sodiumSugarFrom({ kcal: 172 }, food, fn), null);               // 不知道吃多少
+  const perServing = { perServing: { kcal: 120, sugar: 8, na: 90 } };
+  assert.deepEqual(sodiumSugarFrom({ kcal: 240, servings: 2 }, perServing, fn), { na: 180, sugar: 16 });
+  assert.equal(sodiumSugarFrom({ kcal: 100, grams: 50 }, null, fn), null);
+});
+test('營養標示也算糖、鈉', () => {
+  const r = scaleLabel({ g: 30, kcal: 160, sugar: 2, na: 150 }, 45);
+  assert.deepEqual([r.sugar, r.na], [3, 225]);
+});

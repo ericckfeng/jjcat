@@ -304,5 +304,5 @@ export function scaleLabel(label, grams) {
     if (v === '' || v == null || !Number.isFinite(Number(v))) return null;
     return r1(Number(v) * m);
   };
-  return { kcal: Math.round(kcal * m), p: val('p'), c: val('c'), f: val('f') };
+  return { kcal: Math.round(kcal * m), p: val('p'), c: val('c'), f: val('f'), sugar: val('sugar'), na: val('na') };
 }

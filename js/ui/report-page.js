@@ -1,5 +1,6 @@
 // 給營養師的報告、營養師的叮嚀、備份／匯出／匯入
 // （從 js/app.js 拆出來；app.js 只負責依序啟動）
+import { loadFoodDB } from './food-pick.js';
 import { EX_KEYS, EX_META, MEAL_KEYS, MEAL_META, BOWEL_LABELS } from '../nutrition.js';
 import { photoDB } from '../db.js';
 import { buildReportHTML, buildReportText, REPORT_CSS } from '../report.js';
@@ -191,6 +192,8 @@ export function setup() {
     btn.textContent = '產生中…';
     try {
       const opts = { from, to, withDetails: $('rptDetails').checked, withPhotos: $('rptPhotos').checked };
+      // 以前的記錄沒存鈉、糖：要衛福部資料才能回頭算（沒網路、載入失敗就只算有存的）
+      await loadFoodDB().catch(() => {});
       const html = await buildReportHTML(reportContext(), opts);
       lastReport = { ...opts, html, text: buildReportText(reportContext(), opts) };
       $('reportArea').innerHTML = html;

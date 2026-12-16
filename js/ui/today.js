@@ -292,7 +292,7 @@ export function setupEditPortion(item) {
   const pt = entryPortion(item);
   // 自己輸入、還沒有熱量的（拍照待查）：沒有東西可以換算
   if (pt.field === 'multiplier' && !(Number(item.kcal) > 0)) { editPortion = null; $('editPortion').classList.add('hidden'); return; }
-  editPortion = { ...pt, orig: pt.amount, base: { kcal: item.kcal, p: item.p, c: item.c, f: item.f, ex: item.ex }, baseAmount: pt.amount, fiber: item.fiber };
+  editPortion = { ...pt, orig: pt.amount, base: { kcal: item.kcal, p: item.p, c: item.c, f: item.f, ex: item.ex }, baseAmount: pt.amount, fiber: item.fiber, sugar: item.sugar, na: item.na };
   const g = pt.unit === 'g';
   $('editPortionLabel').textContent = g ? '吃了幾克' : '吃了幾份';
   $('editPortionUnit').textContent = g ? 'g' : '份';
@@ -341,7 +341,8 @@ export function editPortionFields(item) {
   const a = editPortionAmount();
   if (!editPortion || !a || a === editPortion.orig) return {};
   const out = { [editPortion.field]: a };
-  if (editPortion.fiber != null) out.fiber = scaleEntry({ kcal: 0, fiber: editPortion.fiber }, editPortion.orig, a).fiber;
+  const sc = scaleEntry({ kcal: 0, fiber: editPortion.fiber, sugar: editPortion.sugar, na: editPortion.na }, editPortion.orig, a);
+  ['fiber', 'sugar', 'na'].forEach(k => { if (editPortion[k] != null) out[k] = sc[k]; });
   return out;
 }
 // 看大圖（首頁的記錄、照片牆共用）；date＝記錄在哪一天

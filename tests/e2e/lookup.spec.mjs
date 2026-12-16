@@ -20,8 +20,18 @@ test('拍照記：先選「我用手估」→ 從相簿一次選 2 張先存成�
   await openApp(page);
   await expect(page.locator('#lookupTile')).toBeHidden();
   await openSnap(page, 'hand');
-  await expect(page.locator('#photoQuickInput')).not.toHaveAttribute('capture', /.*/);   // 不強制開相機，可以選相簿
-  await page.setInputFiles('#photoQuickInput', [pic('a.png'), pic('b.png')]);   // 一次選 2 張
+  // 拍照、選照片分兩個按鈕：拍照開相機（加 capture），選照片開相簿（可以多選）
+  const chooser = async (mode) => {
+    const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click(`#photoQuickShoot [data-pick-mode=${mode}]`)]);
+    return fc;
+  };
+  await chooser('camera').then(fc => fc.setFiles([]));
+  await expect(page.locator('#photoQuickInput')).toHaveAttribute('capture', 'environment');
+  await expect(page.locator('#photoQuickInput')).not.toHaveAttribute('multiple', /.*/);
+  const lib = await chooser('library');
+  await expect(page.locator('#photoQuickInput')).not.toHaveAttribute('capture', /.*/);
+  expect(lib.isMultiple()).toBe(true);
+  await lib.setFiles([pic('a.png'), pic('b.png')]);   // 一次選 2 張
   await expect(page.locator('#pq-photos .ph')).toHaveCount(2);
   await expect(page.locator('#photoQuickShoot')).toBeHidden();
   await expect(page.locator('#pqMoreHint')).toBeVisible();
@@ -56,7 +66,8 @@ test('拍照記：選 4 張只收 3 張；先拍起來＝待查；看營養標�
   await page.click('#photoQuickSave');
   await expect(page.locator('#toastMsg')).toContainText('請先拍照');
   await page.click('#toastAction');
-  await page.setInputFiles('#photoQuickInput', [pic('a.png'), pic('b.png'), pic('c.png'), pic('d.png')]);
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#photoQuickShoot [data-pick-mode=library]')]);
+  await fc.setFiles([pic('a.png'), pic('b.png'), pic('c.png'), pic('d.png')]);
   await expect(page.locator('#pq-photos .ph')).toHaveCount(3);
   await expect(page.locator('#toastMsg')).toContainText('最多 3 張');
   await page.click('#toastAction');

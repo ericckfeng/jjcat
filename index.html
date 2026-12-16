@@ -525,7 +525,10 @@
   <div id="scr-scan" class="screen hidden" role="dialog" aria-label="掃商品條碼">
     <div class="scr-head"><button type="button" data-back class="scr-back">‹ 返回</button><h2>📷 掃商品條碼</h2></div>
     <div class="scr-body">
-      <button type="button" id="scanShotBtn" class="btn-primary btn-xl w-full">📷 拍條碼</button>
+      <div class="grid grid-cols-2 gap-3">
+        <button type="button" data-pick="scanFile" data-pick-mode="camera" class="btn-primary btn-xl">📷 拍條碼</button>
+        <button type="button" data-pick="scanFile" data-pick-mode="library" class="btn-secondary btn-xl">🖼 選照片</button>
+      </div>
       <input id="scanFile" type="file" accept="image/*" class="hidden" />
       <p class="text-base text-stone-600 leading-relaxed">對準包裝上的條碼（黑白直線）拍一張：靠近一點、拍清楚、不要反光。</p>
       <label class="block"><span class="scr-label">或輸入條碼下面的數字</span>
@@ -602,12 +605,16 @@
   <div id="scr-snap" class="screen hidden" role="dialog" aria-label="拍照">
     <div class="scr-head"><button type="button" data-back class="scr-back">‹ 返回</button><h2 id="snapTitle">📷 拍照</h2></div>
     <div class="scr-body">
-      <input id="photoQuickInput" type="file" accept="image/*" multiple class="hidden" />
-      <button type="button" id="photoQuickShoot" class="big-camera">
-        <span class="text-5xl">📷</span><span>拍照或選照片</span><span class="text-base font-normal text-stone-500">最多 3 張，可以從相簿一次選好幾張</span>
-      </button>
+      <input id="photoQuickInput" type="file" accept="image/*" data-multi class="hidden" />
+      <div id="photoQuickShoot" class="space-y-2">
+        <div class="grid grid-cols-2 gap-3">
+          <button type="button" data-pick="photoQuickInput" data-pick-mode="camera" class="big-camera"><span class="text-5xl">📷</span><span>拍照</span></button>
+          <button type="button" data-pick="photoQuickInput" data-pick-mode="library" class="big-camera"><span class="text-5xl">🖼</span><span>選照片</span></button>
+        </div>
+        <p class="text-base text-stone-500 text-center">最多 3 張；選照片可以從相簿一次選好幾張</p>
+      </div>
       <div id="pq-photos" class="photo-strip hidden"></div>
-      <p id="pqMoreHint" class="hidden text-base text-stone-600">還要拍別的（例如另一盤菜）？按「📷 加照片」。</p>
+      <p id="pqMoreHint" class="hidden text-base text-stone-600">還要拍別的（例如另一盤菜、營養標示）？按「📷 拍照」或「🖼 選照片」。</p>
       <label class="block"><span class="scr-label">吃了什麼？（可以不填，也可以用說的）</span>
         <textarea id="photoQuickName" rows="2" class="field text-lg" placeholder="例如：雞腿便當、一碗白飯和半條煎魚"></textarea>
       </label>
@@ -746,7 +753,7 @@
           <input id="portionSelect" type="hidden" value="1" />
         </div>
         <div class="p-3 rounded-2xl bg-white border border-stone-200 space-y-2">
-          <input id="foodPhotoInput" type="file" accept="image/*" multiple class="hidden" />
+          <input id="foodPhotoInput" type="file" accept="image/*" data-multi class="hidden" />
           <div id="add-photos" class="photo-strip"></div>
           <p class="text-sm text-stone-500">最多 3 張：例如一張食物（或放在秤上）、一張營養標示。</p>
           <label class="flex items-center gap-2.5 text-base text-amber-900 cursor-pointer select-none py-1">
@@ -798,7 +805,10 @@
     <div class="scr-body">
       <div><div class="scr-label">記到哪一餐？</div><div class="meal-picker"></div></div>
       <input id="aiPhotoInput" type="file" accept="image/*" class="hidden" />
-      <button type="button" id="aiPhotoBtn" class="big-camera"><span class="text-4xl">📷</span><span>拍這一餐</span><span class="text-base font-normal text-stone-500">或選一張照片</span></button>
+      <div id="aiPhotoBtn" class="grid grid-cols-2 gap-3">
+        <button type="button" data-pick="aiPhotoInput" data-pick-mode="camera" class="big-camera"><span class="text-4xl">📷</span><span>拍這一餐</span></button>
+        <button type="button" data-pick="aiPhotoInput" data-pick-mode="library" class="big-camera"><span class="text-4xl">🖼</span><span>選照片</span></button>
+      </div>
       <div id="aiPhotoWrap" class="hidden space-y-2">
         <img id="aiPhotoPreview" alt="這一餐的照片" class="w-full max-h-64 object-contain rounded-2xl border border-stone-200 bg-white" />
         <button type="button" id="aiPhotoClear" class="text-base text-rose-600 underline">換一張／不用照片</button>
@@ -1508,7 +1518,7 @@
       <form id="editLogForm" class="space-y-3">
         <div class="p-3 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
           <span class="text-sm font-semibold text-stone-700">📷 餐點／營養標示照片（最多 3 張）</span>
-          <input id="editLogPhotoInput" type="file" accept="image/*" multiple class="hidden" />
+          <input id="editLogPhotoInput" type="file" accept="image/*" data-multi class="hidden" />
           <div id="edit-photos" class="photo-strip"></div>
         </div>
         <p id="editLookupInfo" class="hidden rounded-xl bg-amber-50 text-amber-900 px-3 py-2 text-base"></p>

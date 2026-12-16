@@ -612,7 +612,6 @@ export function setup() {
     scanBox(null, '');
     openScreen('scr-scan');
   });
-  $('scanShotBtn').addEventListener('click', () => $('scanFile').click());
   $('scanFile').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';

@@ -4,7 +4,7 @@ import { MACRO_KEYS, MACRO_META, MEAL_META } from '../nutrition.js';
 import { scaleLabel } from '../foods.js';
 import { customFoodFromForm, formFromManual } from '../myfoods.js';
 import { LABEL_PASTE_PROMPT, labelFromPaste } from '../ai.js';
-import { $, KCAL_FIELD, addEntry, now, persist, readNutrFields, showError, showToast, touch, ui, uid, writeNutrFields } from './core.js';
+import { $, KCAL_FIELD, addEntry, now, persist, pickPhoto, readNutrFields, showError, showToast, touch, ui, uid, writeNutrFields } from './core.js';
 import { closeScreen } from './screens.js';
 import { addFormPhoto, editPortion, formPhotos, rebaseEditPortion, renderAll, renderPhotoStrip } from './today.js';
 import { manualBarcode } from './food-pick.js';
@@ -39,7 +39,11 @@ export function labelCalcHTML(prefix) {
     <div class="lb-body">
       <p class="text-base text-stone-600 leading-relaxed">例如標示寫「每 35 克 100 大卡、脂肪 10 克」，你吃了 7 克，會自動算出 20 大卡、脂肪 2 克，填進${prefix === 'add' ? '下面的欄位' : '這筆記錄'}。</p>
       <input id="${prefix}-lb-file" type="file" accept="image/*" class="hidden" />
-      <button type="button" data-lb-photo="${prefix}" class="btn-secondary w-full bg-white">${labelPhotoText()}</button>
+      <p data-lb-photo-text="${prefix}" class="text-base font-semibold text-stone-700">${labelPhotoText()}</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" data-lb-photo="${prefix}" data-pick-mode="camera" class="btn-secondary bg-white">📷 拍照</button>
+        <button type="button" data-lb-photo="${prefix}" data-pick-mode="library" class="btn-secondary bg-white">🖼 選照片</button>
+      </div>
       <p id="${prefix}-lb-note" class="hidden rounded-2xl whitespace-pre-line break-words p-3 text-base leading-relaxed"></p>
       <div id="${prefix}-lb-paste" class="hidden rounded-xl bg-white border border-stone-200 p-3 space-y-2">
         <button type="button" data-lb-share="${prefix}" class="btn-primary w-full">📤 把標示照片傳給我的 AI App</button>
@@ -132,7 +136,7 @@ export function setup() {
       return;
     }
     const ph = e.target.closest('[data-lb-photo]');
-    if (ph) $(ph.getAttribute('data-lb-photo') + '-lb-file').click();
+    if (ph) pickPhoto($(ph.getAttribute('data-lb-photo') + '-lb-file'), ph.getAttribute('data-pick-mode'));
   });
      // 這次拍的營養標示（傳給 AI App 用）
   document.addEventListener('click', async (e) => {

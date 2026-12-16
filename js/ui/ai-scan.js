@@ -38,7 +38,7 @@ export function setBox(id, tone, text) {
 export const aiPasteOn = () => Boolean(state.meta.aiPaste);
 export function renderAiUi() {
   const on = Boolean(aiKey());
-  document.querySelectorAll('[data-lb-photo]').forEach(b => { b.textContent = labelPhotoText(); });
+  document.querySelectorAll('[data-lb-photo-text]').forEach(b => { b.textContent = labelPhotoText(); });
   $('aiStatusText').textContent = on ? '已開啟（Key 只存在這支手機）' : aiPasteOn() ? '用自己的 AI App（複製貼上）' : '關閉・用自己的免費 Google API Key';
   $('aiGoBtn').textContent = on ? '請 AI 幫我認' : '📤 傳給我的 AI App';
   $('aiPrivacyNote').textContent = (on ? '照片和文字會傳到 Google 的 Gemini 辨識。' : '照片和說明由你自己傳給你選的 AI App，這個 App 不會另外傳送。') + 'AI 估的份量和熱量可能有誤差，加入後還可以改克數。';
@@ -170,9 +170,11 @@ export const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognit
 // 拍營養標示 → 填進「自己輸入」
 // 拍營養標示（自己輸入、修改記錄）：有開 AI 就順便讀出數字，填進「照營養標示算」
 export async function readLabelByAi(prefix, photo) {
-  const btn = document.querySelector(`[data-lb-photo="${prefix}"]`);
+  const btns = document.querySelectorAll(`[data-lb-photo="${prefix}"]`);
+  const text = document.querySelector(`[data-lb-photo-text="${prefix}"]`);
   const note = prefix + '-lb-note';
-  btn.disabled = true; btn.textContent = 'AI 讀取中…';
+  btns.forEach(b => { b.disabled = true; });
+  text.textContent = 'AI 讀取中…';
   try {
     const lb = normalizeLabel(await callGemini({ key: aiKey(), request: buildRequest({ prompt: LABEL_PROMPT, imageDataUrl: photo, schema: LABEL_SCHEMA }) }));
     if (!lb) { setBox(note, 'err', '找不到營養標示。照片已經存了，可以對照照片自己填；或把表格拍清楚、拍正一點再試。'); return; }
@@ -181,7 +183,8 @@ export async function readLabelByAi(prefix, photo) {
     setBox(note, 'err', aiErrorText(err) + '\n照片已經存了，可以對照照片自己填，或改傳給你的 AI App。');
     $(prefix + '-lb-paste').classList.remove('hidden');
   } finally {
-    btn.disabled = false; btn.textContent = labelPhotoText();
+    btns.forEach(b => { b.disabled = false; });
+    text.textContent = labelPhotoText();
   }
 }
 // AI（Gemini 或自己的 AI App）讀到的標示 → 填進「照營養標示算」和熱量
@@ -266,7 +269,6 @@ export function setup() {
     renderAiKey();
     showToast('已關閉 AI，這支手機上的 Key 已刪除');
   });
-  $('aiPhotoBtn').addEventListener('click', () => $('aiPhotoInput').click());
   $('aiPhotoInput').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;

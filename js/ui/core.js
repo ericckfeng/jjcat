@@ -381,6 +381,17 @@ export function writeNutrFields(prefix, src) {
   MACRO_KEYS.forEach(k => { $(prefix + '-' + k).value = src && src[k] != null ? src[k] : ''; });
   EX_KEYS.forEach(k => { $(prefix + '-ex-' + k).value = src && src.ex && src.ex[k] ? src.ex[k] : ''; });
 }
+// 拍照／選照片：同一個 <input type=file>，按「拍照」直接開相機，按「選照片」開相簿。
+// 只用一個按鈕不行：加了 capture 就不能選相簿；不加的話新版 Android 只開相簿、沒有相機（Rev. 80 使用者回報）。
+// 可以放好幾張的 input 加 data-multi：選照片時可以一次選多張（開相機時拿掉，有些手機加了 multiple 就不開相機）
+export function pickPhoto(input, mode) {
+  if (!input) return;
+  if (mode === 'camera') { input.setAttribute('capture', 'environment'); input.removeAttribute('multiple'); } else {
+    input.removeAttribute('capture');
+    if (input.hasAttribute('data-multi')) input.setAttribute('multiple', ''); else input.removeAttribute('multiple');
+  }
+  input.click();
+}
 /* ---------------- 新增／刪除記錄 ---------------- */
 // quiet：不顯示「已加入」（拍照記先存成待查，馬上接著選怎麼算）；回傳新的記錄
 export async function addEntry({ name, nutr, mult = 1, meal, photo = null, morePhotos = [], pending = false, saveMine = false, extra = null, quiet = false }) {
@@ -436,6 +447,11 @@ export function setPersistTimer(v) { persistTimer = v; return v; }
 
 // 綁定事件、填入固定的畫面內容（app.js 啟動時依序呼叫）
 export function setup() {
+  // 拍照／選照片按鈕：data-pick＝input 的 id，data-pick-mode＝camera｜library
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pick]');
+    if (b) pickPhoto($(b.getAttribute('data-pick')), b.getAttribute('data-pick-mode'));
+  });
   $('toastAction').addEventListener('click', (e) => {
     e.stopPropagation();
     if (toastActionFn) toastActionFn();

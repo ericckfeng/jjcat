@@ -200,7 +200,7 @@ export function renderPhotoStrip(prefix) {
   const list = formPhotos[prefix];
   $(prefix + '-photos').innerHTML = list.map((ph, i) =>
     `<div class="ph"><img src="${ph.src}" alt="照片 ${i + 1}" /><button type="button" class="ph-x" data-ph-del="${prefix}:${i}" aria-label="移除第 ${i + 1} 張照片">✕</button></div>`).join('')
-    + (list.length < MAX_PHOTOS ? `<button type="button" class="ph-add" data-ph-add="${prefix}">📷<br>加照片</button>` : '');
+    + (list.length < MAX_PHOTOS ? `<button type="button" class="ph-add" data-pick="${PHOTO_INPUT[prefix]}" data-pick-mode="camera">📷<br>拍照</button><button type="button" class="ph-add" data-pick="${PHOTO_INPUT[prefix]}" data-pick-mode="library">🖼<br>選照片</button>` : '');
 }
 export async function addFormPhoto(prefix, file, maxDim) {
   if (formPhotos[prefix].length >= MAX_PHOTOS) { showError('最多 3 張照片，請先移除一張'); return null; }
@@ -426,8 +426,6 @@ export function setup() {
     if (ok) $('foodKcalInput').value = kjToKcal(kj);
   });
   document.addEventListener('click', (e) => {
-    const add = e.target.closest('[data-ph-add]');
-    if (add) { $(PHOTO_INPUT[add.getAttribute('data-ph-add')]).click(); return; }
     const del = e.target.closest('[data-ph-del]');
     if (del) {
       const [prefix, i] = del.getAttribute('data-ph-del').split(':');

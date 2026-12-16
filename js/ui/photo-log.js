@@ -401,7 +401,6 @@ export function setup() {
   });
   $('pqMinus').addEventListener('click', () => { pq.n = Math.max(1, pq.n - 1); renderHand(); });
   $('pqPlus').addEventListener('click', () => { pq.n = Math.min(20, pq.n + 1); renderHand(); });
-  $('photoQuickShoot').addEventListener('click', () => $('photoQuickInput').click());
   $('photoQuickSave').addEventListener('click', async () => {
     const name = $('photoQuickName').value.trim().replace(/\s+/g, ' ').slice(0, 40);
     const photos = formPhotos.pq.map(p => p.src);

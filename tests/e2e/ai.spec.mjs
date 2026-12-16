@@ -59,7 +59,7 @@ test('預設關閉：首頁沒有 AI，拍營養標示只存照片、不會連�
   expect(await aiChoiceShown(page)).toBe(false);
   await page.click('[data-screen=scr-manual]');
   await page.click('#add-lb summary');
-  await expect(page.locator('[data-lb-photo=add]')).not.toContainText('AI');
+  await expect(page.locator('[data-lb-photo-text=add]')).not.toContainText('AI');
   await page.setInputFiles('#add-lb-file', photo);
   await expect(page.locator('#add-photos .ph')).toHaveCount(1);
   expect(calls).toHaveLength(0);
@@ -179,7 +179,7 @@ test('拍營養標示：填進自己輸入的名稱、熱量、營養素', async
   await enableAi(page);
   await page.click('[data-screen=scr-manual]');
   await page.click('#add-lb summary');
-  await expect(page.locator('[data-lb-photo=add]')).toContainText('AI 幫我填');
+  await expect(page.locator('[data-lb-photo-text=add]')).toContainText('AI 幫我填');
   await page.setInputFiles('#add-lb-file', photo);
   await expect(page.locator('#add-lb-note')).toContainText('每份 30 公克、這包有 6 份');
   await expect(page.locator('#add-lb-g')).toHaveValue('30');
@@ -327,7 +327,7 @@ test('拍營養標示：傳給自己的 AI App → 貼回答 → 填好標示和
   await enablePaste(page);
   await page.click('[data-screen=scr-manual]');
   await page.click('#add-lb summary');
-  await expect(page.locator('[data-lb-photo=add]')).toContainText('可以傳給你的 AI App 讀');
+  await expect(page.locator('[data-lb-photo-text=add]')).toContainText('可以傳給你的 AI App 讀');
   await page.setInputFiles('#add-lb-file', photo);
   await expect(page.locator('#add-lb-paste')).toBeVisible();
   await page.click('[data-lb-share=add]');

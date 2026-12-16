@@ -35,7 +35,7 @@ export const MEAL_SCHEMA = {
         type: 'OBJECT',
         properties: {
           name: { type: 'STRING' }, grams: { type: 'NUMBER' }, kcal: { type: 'NUMBER' },
-          protein: { type: 'NUMBER' }, carbs: { type: 'NUMBER' }, fat: { type: 'NUMBER' }, exchanges: EX_SCHEMA
+          protein: { type: 'NUMBER' }, carbs: { type: 'NUMBER' }, fat: { type: 'NUMBER' }, sugar: { type: 'NUMBER' }, sodium_mg: { type: 'NUMBER' }, exchanges: EX_SCHEMA
         },
         required: ['name', 'grams', 'kcal']
       }
@@ -64,6 +64,7 @@ export function mealPrompt(text) {
     '名稱用台灣常用的繁體中文。grams 是估計的可食重量（公克；飲料用毫升當公克）。',
     'kcal、protein、carbs、fat 是這個份量的總量。exchanges 依台灣國民健康署「食物代換表」估六大類份數（全穀雜糧 grain、豆魚蛋肉 protein、蔬菜 vegetable、水果 fruit、乳品 dairy、油脂與堅果種子 oil），沒有就填 0。',
     '份量依台灣常見的份量估計。不確定的也列出最可能的食物，在 note 用一句話說明不確定的地方。',
+    '照片裡看得到包裝上的營養標示的，熱量和營養素照標示換算成吃的量，sugar（糖，公克）、sodium_mg（鈉，毫克）也照標示填；看不到標示的 sugar、sodium_mg 不要填。',
     '如果不是食物，items 回傳空陣列，note 說明原因。',
     text ? '使用者的描述：' + text : '請看照片。'
   ].join('\n');
@@ -192,7 +193,12 @@ export function normalizeMeal(obj) {
     const ex = {};
     EX_KEYS.forEach(k => { const v = numOr(raw[k], 0); if (v > 0 && v < 30) ex[k] = r1(v); });
     const m = (v) => { const n = numOr(v); return n == null ? null : r1(n); };
-    return { name, grams, kcal, p: m(it.protein), c: m(it.carbs), f: m(it.fat), ex: Object.keys(ex).length ? ex : null };
+    const na = numOr(it.sodium_mg);
+    const item = { name, grams, kcal, p: m(it.protein), c: m(it.carbs), f: m(it.fat), ex: Object.keys(ex).length ? ex : null };
+    // 糖、鈉：照片看得到營養標示才有（沒有就不寫，報告才知道這筆沒有資料）
+    if (m(it.sugar) != null) item.sugar = m(it.sugar);
+    if (na != null) item.na = Math.round(na);
+    return item;
   }).filter(Boolean);
   return { items: items.slice(0, 15), note: String((obj && obj.note) || '').trim().slice(0, 200), skipped };
 }
@@ -206,7 +212,7 @@ export function aiItemToFood(item, source) {
   return {
     id: null, name: item.name, ai: source,
     note: 'AI 估算',
-    per100g: { kcal: item.kcal * k, p: per(item.p), c: per(item.c), f: per(item.f) },
+    per100g: { kcal: item.kcal * k, p: per(item.p), c: per(item.c), f: per(item.f), sugar: per(item.sugar), na: per(item.na) },
     exPer100g
   };
 }
@@ -276,13 +282,13 @@ export function checkReport(steps) {
 /* ---------------- 用自己的 AI App（不用 Key：複製提示詞 → 傳照片 → 貼回答） ---------------- */
 // 回答一律請 AI 用表格（```csv）；貼回來時 Markdown 表格、「名稱：xx」一行一行也讀得懂。
 // 讀回來後整理成和 Gemini 回傳一樣的形狀，再走同一個 normalizeMeal／normalizeLabel。
-export const MEAL_PASTE_HEAD = ['名稱', '克數', '熱量(kcal)', '蛋白質(g)', '碳水(g)', '脂肪(g)', '全穀雜糧(份)', '豆魚蛋肉(份)', '蔬菜(份)', '水果(份)', '乳品(份)', '油脂與堅果種子(份)'];
+export const MEAL_PASTE_HEAD = ['名稱', '克數', '熱量(kcal)', '蛋白質(g)', '碳水(g)', '脂肪(g)', '糖(g)', '鈉(mg)', '全穀雜糧(份)', '豆魚蛋肉(份)', '蔬菜(份)', '水果(份)', '乳品(份)', '油脂與堅果種子(份)'];
 export function mealPastePrompt(text) {
   return [
     '你是台灣的營養師助理。請看我傳的照片（或我的描述），辨識這一餐吃了哪些食物，每一樣分開列出（例如便當要拆成飯、主菜、各樣配菜）。',
     '請只回一個 CSV 表格，放在 ```csv 程式碼區塊裡，不要其他說明。第一列是欄位名稱，固定是：',
     MEAL_PASTE_HEAD.join(','),
-    '名稱用台灣常用的繁體中文；克數是估計的可食重量（飲料用毫升當克）；熱量、蛋白質、碳水、脂肪是這個份量的總量；六大類份數依台灣國民健康署「食物代換表」估，沒有就填 0。只寫數字，不加單位。',
+    '名稱用台灣常用的繁體中文；克數是估計的可食重量（飲料用毫升當克）；熱量、蛋白質、碳水、脂肪是這個份量的總量；照片看得到營養標示的，照標示換算、糖和鈉也照標示填，看不到標示的糖、鈉留空；六大類份數依台灣國民健康署「食物代換表」估，沒有就填 0。只寫數字，不加單位。',
     '不確定的也列出最可能的食物。不是食物的話，回答「沒有食物」。',
     text ? '我的描述：' + text : ''
   ].filter(Boolean).join('\n');
@@ -325,7 +331,7 @@ function proseItems(text) {
     const name = l.split(/[：:（(，,｜|]|\s*約?\s*\d/)[0].trim();
     if (!name) return null;
     const pick = (re) => { const m = l.match(re); return m ? num(m[1]) : undefined; };
-    return { name, grams: pick(gramRe), kcal: num(k[1]), protein: pick(after('蛋白質')), carbs: pick(after('(?:碳水|醣類)')), fat: pick(after('脂肪')), exchanges: {} };
+    return { name, grams: pick(gramRe), kcal: num(k[1]), protein: pick(after('蛋白質')), carbs: pick(after('(?:碳水|醣類)')), fat: pick(after('脂肪')), sugar: pick(after('(?<!醣)糖')), sodium_mg: pick(after('鈉')), exchanges: {} };
   }).filter(Boolean);
 }
 
@@ -337,13 +343,14 @@ export function mealFromPaste(text) {
   const c = {
     name: col(['名稱', '食物', '品項']), grams: col(['克數', '重量', '份量']), kcal: col(['熱量', '大卡']),
     p: col(['蛋白質']), carb: col(['碳水', '醣類']), fat: col(['脂肪'], /油脂與堅果|油脂\(份|份/),
+    sugar: col(['糖']), na: col(['鈉']),
     grain: col(['全穀', '主食']), prot: col(['豆魚蛋肉', '蛋白質類']), veg: col(['蔬菜']), fruit: col(['水果']), dairy: col(['乳品', '奶']), oil: col(['油脂與堅果', '油脂(份'])
   };
   if (c.name < 0) return normalizeMeal({ items: proseItems(text), note: '' });
   const at = (r, i) => (i >= 0 ? r[i] : '');
   const items = rows.slice(1).map(r => ({
     name: at(r, c.name), grams: num(at(r, c.grams)), kcal: num(at(r, c.kcal)),
-    protein: num(at(r, c.p)), carbs: num(at(r, c.carb)), fat: num(at(r, c.fat)),
+    protein: num(at(r, c.p)), carbs: num(at(r, c.carb)), fat: num(at(r, c.fat)), sugar: num(at(r, c.sugar)), sodium_mg: num(at(r, c.na)),
     exchanges: { grain: num(at(r, c.grain)), protein: num(at(r, c.prot)), vegetable: num(at(r, c.veg)), fruit: num(at(r, c.fruit)), dairy: num(at(r, c.dairy)), oil: num(at(r, c.oil)) }
   }));
   return normalizeMeal({ items, note: '' });

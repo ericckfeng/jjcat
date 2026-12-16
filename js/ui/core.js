@@ -68,7 +68,8 @@ export function scaleNutr(src, mult) {
     EX_KEYS.forEach(k => { if (src.ex[k]) ex[k] = src.ex[k] * mult; });
     ex = cleanEx(ex);
   }
-  return { kcal: Math.max(0, Math.round((num(src.kcal) || 0) * mult)), p: m(num(src.p)), c: m(num(src.c)), f: m(num(src.f)), ex };
+  const na = num(src.na);
+  return { kcal: Math.max(0, Math.round((num(src.kcal) || 0) * mult)), p: m(num(src.p)), c: m(num(src.c)), f: m(num(src.f)), sugar: m(num(src.sugar)), na: na == null ? null : Math.round(na * mult), ex };
 }
 export function deriveFromEx(ex) {
   const t = { kcal: 0, p: 0, c: 0, f: 0 };
@@ -372,6 +373,10 @@ export function nutrFieldsHTML(prefix) {
       <div class="grid grid-cols-3 gap-1.5">
         ${MACRO_KEYS.map(k => `<label class="block"><span class="block text-xs text-stone-600 mb-0.5">${MACRO_META[k].label} (g)</span>${inp(prefix + '-' + k, 'g', 'any')}</label>`).join('')}
       </div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <label class="block"><span class="block text-xs text-stone-600 mb-0.5">糖 (g)</span>${inp(prefix + '-sugar', 'g', 'any')}</label>
+        <label class="block"><span class="block text-xs text-stone-600 mb-0.5">鈉 (mg)</span>${inp(prefix + '-na', 'mg', '1')}</label>
+      </div>
       <div class="flex items-center justify-between pt-1">
         <span class="text-sm font-semibold text-stone-700">六大類份數</span>
         <button type="button" data-derive="${prefix}" class="derive-btn text-sm font-semibold text-emerald-700 underline py-1">依份數推算熱量／營養素</button>
@@ -399,6 +404,8 @@ export function fillExByRule(prefix) {
 export function readNutrFields(prefix) {
   const o = {};
   MACRO_KEYS.forEach(k => { o[k] = num($(prefix + '-' + k).value); });
+  o.sugar = num($(prefix + '-sugar').value);
+  o.na = num($(prefix + '-na').value);
   const ex = {};
   EX_KEYS.forEach(k => { ex[k] = num($(prefix + '-ex-' + k).value); });
   o.ex = cleanEx(ex);
@@ -406,6 +413,7 @@ export function readNutrFields(prefix) {
 }
 export function writeNutrFields(prefix, src) {
   MACRO_KEYS.forEach(k => { $(prefix + '-' + k).value = src && src[k] != null ? src[k] : ''; });
+  ['sugar', 'na'].forEach(k => { $(prefix + '-' + k).value = src && src[k] != null ? src[k] : ''; });
   EX_KEYS.forEach(k => { $(prefix + '-ex-' + k).value = src && src.ex && src.ex[k] ? src.ex[k] : ''; });
 }
 // 拍照／選照片：同一個 <input type=file>，按「拍照」直接開相機，按「選照片」開相簿。
@@ -426,6 +434,7 @@ export async function addEntry({ name, nutr, mult = 1, meal, photo = null, moreP
   const it = {
     id: uid('item'), name: name.trim(), kcal: s.kcal, multiplier: mult, meal, time: nowTime(),
     pending: Boolean(pending), hasPhoto: Boolean(photo), p: s.p, c: s.c, f: s.f, ex: s.ex, updatedAt: now(),
+    ...(s.sugar != null ? { sugar: s.sugar } : {}), ...(s.na != null ? { na: s.na } : {}),
     ...(extra || {})
   };
   if (ui.date !== todayStr()) it.backfill = true;   // 記在過去的日期：時間是記錄的時間，不是吃的時間

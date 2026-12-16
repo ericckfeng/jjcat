@@ -150,7 +150,7 @@ test('用自己的 AI App：提示詞要表格；貼回的回答（```csv、Mark
   const { mealPastePrompt, mealFromPaste, labelFromPaste, LABEL_PASTE_PROMPT, MEAL_PASTE_HEAD } = await import('../../js/ai.js');
   assert.ok(mealPastePrompt('一碗白飯').includes(MEAL_PASTE_HEAD.join(',')));
   assert.match(mealPastePrompt('一碗白飯'), /我的描述：一碗白飯$/);
-  const meal = mealFromPaste('好的，以下是辨識結果：\n```csv\n' + MEAL_PASTE_HEAD.join(',') + '\n白飯,200,280,5,62,0.5,4,0,0,0,0,0\n滷排骨,120,330,22,8,23,0,3,0,0,0,2\n```');
+  const meal = mealFromPaste('好的，以下是辨識結果：\n```csv\n' + MEAL_PASTE_HEAD.join(',') + '\n白飯,200,280,5,62,0.5,,,4,0,0,0,0,0\n滷排骨,120,330,22,8,23,,,0,3,0,0,0,2\n```');
   assert.deepEqual(meal.items, [
     { name: '白飯', grams: 200, kcal: 280, p: 5, c: 62, f: 0.5, ex: { grain: 4 } },
     { name: '滷排骨', grams: 120, kcal: 330, p: 22, c: 8, f: 23, ex: { prot: 3, oil: 2 } }
@@ -208,4 +208,15 @@ test('營養標示：AI 順便估一份的六大類份數（Gemini 和貼回答�
   const lb = labelFromPaste('```csv\n' + LABEL_PASTE_HEAD.join(',') + '\n蘇打餅,30,6,132,,2.7,4.8,19.6,1.2,151,1.5,0,0,0,0,1\n```');
   assert.deepEqual(lb.ex, { grain: 1.5, oil: 1 });
   assert.equal(lb.f, 4.8);   // 「油脂與堅果種子(份)」不會被當成脂肪
+});
+
+test('AI 拆一餐：照片看得到營養標示的，糖、鈉也讀回來（Gemini 和貼回答都可以）', async () => {
+  const { normalizeMeal, mealFromPaste, MEAL_PASTE_HEAD, mealPrompt, aiItemToFood } = await import('../../js/ai.js');
+  assert.match(mealPrompt(''), /sodium_mg/);
+  const m = normalizeMeal({ items: [{ name: '洋芋片', grams: 45, kcal: 240, sugar: 1.5, sodium_mg: 225.4 }, { name: '白飯', grams: 200, kcal: 280 }] });
+  assert.deepEqual([m.items[0].sugar, m.items[0].na, m.items[1].na], [1.5, 225, undefined]);
+  const food = aiItemToFood(m.items[0], 'photo');
+  assert.equal(Math.round(food.per100g.na), 500);
+  const p = mealFromPaste('```csv\n' + MEAL_PASTE_HEAD.join(',') + '\n洋芋片,45,240,3,25,14,1.5,225,1.5,0,0,0,0,3\n```');
+  assert.deepEqual([p.items[0].sugar, p.items[0].na, p.items[0].ex], [1.5, 225, { grain: 1.5, oil: 3 }]);
 });

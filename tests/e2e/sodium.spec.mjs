@@ -84,3 +84,50 @@ test('每日餐點明細：每一筆和每天的 P／C／F 佔比；有鈉、糖
   await expect(rpt.locator('.day')).toContainText('鈉超過 2,400');
   await expect(rpt).toContainText('1 筆是依蛋白質、碳水、脂肪換算的');
 });
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAAMBgEB1JqCEwAAAABJRU5ErkJggg==', 'base64');
+const gem = (obj) => ({ status: 200, contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] } }] }) });
+const withKey = (page) => page.addInitScript(() => { if (!localStorage.getItem('diet_tracker_v2')) localStorage.setItem('diet_tracker_v2', JSON.stringify({ meta: { welcomed: true, ai: { key: 'k' } } })); });
+for (const serving of [30, null]) {
+  test('AI 讀營養標示（' + (serving ? '有' : '沒寫') + '每份克數）：糖、鈉填進營養素欄位、看得到，吃 2 份也跟著換算', async ({ page }) => {
+    await page.route('https://generativelanguage.googleapis.com/**', (r) => r.fulfill(gem({ found: true, name: '餅乾', serving_g: serving, kcal: 132, protein: 2.7, fat: 4.8, carbs: 19.6, sugar: 1.2, sodium_mg: 150 })));
+    await withKey(page);
+    await openApp(page);
+    await page.click('[data-screen=scr-manual]');
+    await page.click('#add-lb summary');
+    await page.setInputFiles('#add-lb-file', { name: 'l.png', mimeType: 'image/png', buffer: PNG });
+    await expect(page.locator('#add-sugar')).toHaveValue('1.2');
+    await expect(page.locator('#add-na')).toHaveValue('150');
+    await expect(page.locator('#add-sugar')).toBeVisible();
+    await page.click('[data-portion="2"]');
+    await page.click('[form=addFoodForm][type=submit]');
+    await expect(page.locator('#scr-manual')).toBeHidden();
+    const d = await page.evaluate(() => window.__dietApp.ui.date);
+    const it = (await appState(page)).logs[d][0];
+    expect([it.kcal, it.sugar, it.na]).toEqual([264, 2.4, 300]);
+  });
+}
+
+test('拍照記 → AI 幫我算：拍到包裝的營養標示，糖、鈉也記下來；改份量跟著換算', async ({ page }) => {
+  await page.route('https://generativelanguage.googleapis.com/**', (r) => r.fulfill(gem({ items: [{ name: '洋芋片', grams: 45, kcal: 240, protein: 3, carbs: 25, fat: 14, sugar: 1.5, sodium_mg: 225 }], note: '' })));
+  await withKey(page);
+  await openApp(page);
+  await page.click('[data-screen=scr-photo]');
+  await page.click('[data-snap=ai]');
+  await page.fill('#photoQuickName', '洋芋片');
+  await page.click('#photoQuickSave');
+  await expect(page.locator('#aiResults .pick-row')).toHaveCount(1);
+  await page.click('#aiAddBtn');
+  await page.click('#foodCartSaveBtn');
+  const d = await page.evaluate(() => window.__dietApp.ui.date);
+  const it = (await appState(page)).logs[d][0];
+  expect([it.name, it.sugar, it.na]).toEqual(['洋芋片 45g', 1.5, 225]);
+  // 修改記錄：欄位看得到；改成 90 克，糖、鈉加倍
+  await page.click(`[data-edit-id="${it.id}"]`);
+  await expect(page.locator('#edit-na')).toHaveValue('225');
+  await page.fill('#editPortionInput', '90');
+  await expect(page.locator('#edit-na')).toHaveValue('450');
+  await page.click('#editLogForm [type=submit]');
+  const after = (await appState(page)).logs[d][0];
+  expect([after.sugar, after.na]).toEqual([3, 450]);
+});

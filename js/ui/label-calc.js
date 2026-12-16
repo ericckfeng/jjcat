@@ -75,6 +75,8 @@ export function applyLabelCalc(prefix) {
   $(KCAL_FIELD[prefix]).value = r.kcal;
   MACRO_KEYS.forEach(k => { if (r[k] != null) $(prefix + '-' + k).value = r[k]; });
   if (r.ex) EX_KEYS.forEach(k => { $(prefix + '-ex-' + k).value = r.ex[k] || ''; });
+  if (r.sugar != null) $(prefix + '-sugar').value = r.sugar;
+  if (r.na != null) $(prefix + '-na').value = Math.round(r.na);
   if (prefix === 'add') { setPortion(1); $('addMore').open = true; $('addNutrDetails').open = true; }   // 算出來的就是吃的量
   if (prefix === 'edit' && editPortion && editPortion.field === 'grams') { $('editPortionInput').value = l.eat; rebaseEditPortion(); }
   const parts = [r.kcal + ' 大卡'].concat(['p', 'f', 'c'].filter(k => r[k] != null).map(k => MACRO_META[k].label + ' ' + r[k] + ' 克'))
@@ -89,11 +91,9 @@ export function labelExtra(prefix, mult) {
   const label = { g: Number(l.g), kcal: Number(l.kcal) };
   ['p', 'c', 'f', 'sugar', 'na'].forEach(k => { if (l[k] !== '') label[k] = Number(l[k]); });
   if (l.ex) label.ex = { ...l.ex };
-  // 糖、鈉存在記錄上（報告要合計）；吃了幾份照 mult 算
+  // 糖、鈉已經填在營養素欄位上（照吃的量和份數換算），這裡不重複算
   const r = scaleLabel(l, l.eat);
   const out = { label, grams: Math.round(Number(l.eat) * mult * 10) / 10 };
-  if (r.sugar != null) out.sugar = Math.round(r.sugar * mult * 10) / 10;
-  if (r.na != null) out.na = Math.round(r.na * mult);
   if (r.ex) out.exAi = true;   // 這筆的六大類份數是 AI 估的
   return out;
 }

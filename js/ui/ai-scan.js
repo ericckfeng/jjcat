@@ -205,7 +205,7 @@ export function applyLabelResult(prefix, lb) {
     } else {
       // 標示沒寫每份幾克：直接填一份的數字
       $(KCAL_FIELD[prefix]).value = lb.kcal;
-      writeNutrFields(prefix, { p: lb.p, c: lb.c, f: lb.f, ex: lb.ex });
+      writeNutrFields(prefix, { p: lb.p, c: lb.c, f: lb.f, sugar: lb.sugar, na: lb.na, ex: lb.ex });   // 標示沒寫每份幾克：糖、鈉也直接填
       if (prefix === 'add') { $('addMore').open = true; $('addNutrDetails').open = true; }
       setBox(note, 'info', 'AI 讀到：每份 ' + lb.kcal + ' 大卡' + kj + '，已填好（標示沒寫每份幾克）。請對照包裝確認。');
     }

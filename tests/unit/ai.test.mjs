@@ -158,6 +158,10 @@ test('用自己的 AI App：提示詞要表格；貼回的回答（```csv、Mark
   const md = mealFromPaste('| 名稱 | 克數 | 熱量(kcal) |\n|---|---|---|\n| 茶葉蛋 | 55 | 75 kcal |');
   assert.deepEqual(md.items.map(i => [i.name, i.grams, i.kcal]), [['茶葉蛋', 55, 75]]);
   assert.deepEqual(mealFromPaste('沒有食物').items, []);
+  // AI 沒照表格、一行寫一樣：照樣讀；合計那行不算；沒寫克數的列在 skipped
+  const prose = mealFromPaste('這餐大約有：\n1. **白飯** 1 碗（約 200 克）：約 280 大卡，蛋白質 5 克\n2. 滷雞腿 150g：330-360 kcal\n- 味噌湯 一碗：約 60 大卡\n合計約 700 大卡');
+  assert.deepEqual(prose.items.map(i => [i.name, i.grams, i.kcal, i.p]), [['白飯', 200, 280, 5], ['滷雞腿', 150, 345, null]]);
+  assert.deepEqual(prose.skipped, ['味噌湯 一碗']);
 
   assert.match(LABEL_PASTE_PROMPT, /名稱,每份克數,本包裝份數,熱量\(kcal\)/);
   assert.deepEqual(labelFromPaste('```csv\n名稱,每份克數,本包裝份數,熱量(kcal),千焦耳(kJ),蛋白質(g),脂肪(g),碳水(g),糖(g),鈉(mg)\n燕麥片,30,10,115,,3.5,2,20,1,45\n```'),

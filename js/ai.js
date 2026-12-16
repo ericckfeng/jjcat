@@ -306,17 +306,35 @@ function colFinder(head) {
   return (words, not = null) => h.findIndex(x => words.some(w => x.includes(w)) && !(not && not.test(x)));
 }
 
-// 一餐 → 和 normalizeMeal 一樣的 { items, note }（讀不到表格：items 空的）
+// AI 沒照表格回答、一行寫一樣的：「1. 白飯 1 碗（約 200 克）：約 280 大卡，蛋白質 5 克」
+// 有寫大卡的行才算一樣食物；合計、總熱量那行不算
+function proseItems(text) {
+  const NUM = '(\\d[\\d.,]*(?:\\s*[-~～到至]\\s*\\d[\\d.,]*)?)';
+  const kcalRe = new RegExp(NUM + '\\s*(?:大卡|千卡|kcal|卡路里|卡)', 'i');
+  const gramRe = new RegExp(NUM + '\\s*(?:公克|克|毫升|(?<![mk])g(?![a-z])|ml|c\\.?c\\.?)', 'i');
+  const after = (word) => new RegExp(word + '[^\\d\\n]{0,4}' + NUM);
+  return String(text || '').split(/\r?\n/).map(raw => {
+    const l = raw.replace(/\*\*/g, '').replace(/^\s*(?:[-*•・]|\d+[.、)）])\s*/, '').trim();
+    const k = l.match(kcalRe);
+    if (!k || /合計|總計|總共|總熱量|一共|加起來/.test(l)) return null;
+    const name = l.split(/[：:（(，,｜|]|\s*約?\s*\d/)[0].trim();
+    if (!name) return null;
+    const pick = (re) => { const m = l.match(re); return m ? num(m[1]) : undefined; };
+    return { name, grams: pick(gramRe), kcal: num(k[1]), protein: pick(after('蛋白質')), carbs: pick(after('(?:碳水|醣類)')), fat: pick(after('脂肪')), exchanges: {} };
+  }).filter(Boolean);
+}
+
+// 一餐 → 和 normalizeMeal 一樣的 { items, note, skipped }（讀不到：items 空的）
 export function mealFromPaste(text) {
   const rows = pastedTable(text);
-  if (rows.length < 2) return normalizeMeal({ items: [], note: '' });
+  if (rows.length < 2) return normalizeMeal({ items: proseItems(text), note: '' });
   const col = colFinder(rows[0]);
   const c = {
     name: col(['名稱', '食物', '品項']), grams: col(['克數', '重量', '份量']), kcal: col(['熱量', '大卡']),
     p: col(['蛋白質']), carb: col(['碳水', '醣類']), fat: col(['脂肪'], /油脂與堅果|油脂\(份|份/),
     grain: col(['全穀', '主食']), prot: col(['豆魚蛋肉', '蛋白質類']), veg: col(['蔬菜']), fruit: col(['水果']), dairy: col(['乳品', '奶']), oil: col(['油脂與堅果', '油脂(份'])
   };
-  if (c.name < 0) return normalizeMeal({ items: [], note: '' });
+  if (c.name < 0) return normalizeMeal({ items: proseItems(text), note: '' });
   const at = (r, i) => (i >= 0 ? r[i] : '');
   const items = rows.slice(1).map(r => ({
     name: at(r, c.name), grams: num(at(r, c.grams)), kcal: num(at(r, c.kcal)),

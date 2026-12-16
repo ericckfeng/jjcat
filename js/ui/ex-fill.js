@@ -4,9 +4,10 @@ import { callGemini, buildRequest } from '../ai.js';
 import { isPerServing, servingKcal, servingText, servingNutrients } from '../myfoods.js';
 import { nutrientsFor } from '../foods.js';
 import { EX_SCHEMA, exGeminiPrompt, exPrompt, exFromGemini, exFromPaste, exText, exWarn, scaleEx, logCandidates, numberRows, RULE_CATS, guessCat, exFromMacros } from '../exfill.js';
-import { $, addDays, datesBetween, esc, fmtMD, now, persist, state, todayStr } from './core.js';
+import { $, addDays, datesBetween, esc, fmtMD, now, persist, state, todayStr, uid } from './core.js';
 import { renderAll } from './today.js';
-import { customFoods } from './my-foods.js';
+import { customFoods, foodPacks } from './my-foods.js';
+import { packsWithMine, splitVariant } from '../packs.js';
 import { aiErrorText, aiKey, setBox, shareToAi } from './ai-scan.js';
 
 // mode：'ai'（AI 估）或 'rule'（依營養素換算，cats＝每一筆選的類別）
@@ -19,8 +20,31 @@ function mineCandidates() {
       return { kind: 'mine', id: f.id, name: f.name, amount: servingText(f), kcal: servingKcal(f), p: n.p, c: n.c, f: n.f };
     }).filter(r => r.kcal > 0);
 }
+// 自己匯入的資料庫（不含外食圖書館）裡沒份數的：資料庫本身不改，補了份數存成「自己的版本」（customFoods 標 packId＋replaces，原本的藏起來）
+const hasEx = (f) => (f.exPerServing && Object.keys(f.exPerServing).length) || (f.exPer100g && Object.keys(f.exPer100g).length);
+function packCandidates() {
+  const out = [];
+  packsWithMine(foodPacks(), customFoods()).forEach(pk => (pk.foods || []).forEach(f => {
+    if (f.exAi || f.exRule || hasEx(f) || f.removed) return;
+    const n = isPerServing(f) ? servingNutrients(f, 1) : nutrientsFor(f, (f.serving && f.serving.g) || 100);
+    const kcal = servingKcal(f);
+    if (kcal > 0) out.push({ kind: 'pack', id: f.id, packId: pk.id, own: Boolean(f.packId), name: (f.brand ? f.brand + ' ' : '') + f.name, amount: servingText(f), kcal, p: n.p, c: n.c, f: n.f });
+  }));
+  return out;
+}
 function candidates(src) {
-  return src === 'mine' ? mineCandidates() : logCandidates(state.logs, datesBetween(addDays(todayStr(), -29), todayStr()));
+  return src === 'mine' ? mineCandidates() : src === 'pack' ? packCandidates() : logCandidates(state.logs, datesBetween(addDays(todayStr(), -29), todayStr()));
+}
+// 補了份數的資料庫食物：已經是自己的版本就直接改；原本的就複製一份成自己的版本
+function packFoodFor(r) {
+  if (r.own) return customFoods().find(x => x.id === r.id) || null;
+  const pk = foodPacks().find(p => p.id === r.packId);
+  const orig = pk && (pk.foods || []).find(x => x.id === r.id);
+  if (!orig) return null;
+  const { base, variant } = splitVariant(orig.name);
+  const copy = { ...JSON.parse(JSON.stringify(orig)), id: uid('cf'), packId: pk.id, replaces: orig.id, base: orig.base || base, variant: orig.variant || variant || null, brand: orig.brand || null };
+  customFoods().push(copy);
+  return copy;
 }
 
 export function openExfill() {
@@ -40,9 +64,11 @@ function pickSrc(src) {
 }
 export function renderExfill() {
   document.querySelectorAll('[data-exfill-src]').forEach(b => {
-    const n = candidates(b.getAttribute('data-exfill-src')).length;
-    b.classList.toggle('is-active', b.getAttribute('data-exfill-src') === exfill.src);
-    b.textContent = (b.getAttribute('data-exfill-src') === 'mine' ? '我的食物' : '最近 30 天的記錄') + '（' + n + '）';
+    const src = b.getAttribute('data-exfill-src');
+    const n = candidates(src).length;
+    b.classList.toggle('is-active', src === exfill.src);
+    b.textContent = { mine: '我的食物', pack: '我的資料庫', log: '最近 30 天的記錄' }[src] + '（' + n + '）';
+    if (src === 'pack') b.classList.toggle('hidden', !foodPacks().length);   // 沒有自己匯入的資料庫就不出現
   });
   const rows = exfill.rows;
   const res = exfill.results;
@@ -112,7 +138,7 @@ function applyExfill() {
       if (exfill.mode === 'rule') it.exRule = true; else it.exAi = true;
       it.updatedAt = at;
     } else {
-      const f = customFoods().find(x => x.id === r.id);
+      const f = r.kind === 'pack' ? packFoodFor(r) : customFoods().find(x => x.id === r.id);
       if (!f) return;
       if (ex) {
         if (isPerServing(f)) f.exPerServing = ex;
@@ -125,7 +151,8 @@ function applyExfill() {
   });
   persist();
   renderAll();
-  setBox('exfillNote', 'ok', '已補上 ' + n + ' ' + (exfill.src === 'mine' ? '樣' : '筆') + '的六大類份數（標「' + (exfill.mode === 'rule' ? '依營養素換算' : 'AI 估') + '」）。');
+  setBox('exfillNote', 'ok', '已補上 ' + n + ' ' + (exfill.src === 'log' ? '筆' : '樣') + '的六大類份數（標「' + (exfill.mode === 'rule' ? '依營養素換算' : 'AI 估') + '」）。'
+    + (exfill.src === 'pack' ? '\n資料庫原本的不會改，補上的存成你自己的版本（標「改過」）；之後換新版資料庫也不會蓋掉。' : ''));
   exfill.results = null;
   exfill.rows = numberRows(candidates(exfill.src));
   renderExfill();

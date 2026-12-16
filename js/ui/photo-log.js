@@ -207,7 +207,8 @@ export function importLookup() {
       Object.assign(it, { kcal: row.kcal, multiplier: 1, pending: false, updatedAt: now() });
       if (row.name) it.name = row.name;
       ['p', 'c', 'f'].forEach(k => { it[k] = row[k] != null ? row[k] : null; });
-      it.ex = null;   // 粗估的六大類份數不準，填好的表沒有就清掉
+      it.ex = row.ex || null;   // AI 一起估的份數；沒有就清掉（粗估的不準）
+      if (row.ex) it.exAi = true; else delete it.exAi;
     });
     persist();
     renderAll();

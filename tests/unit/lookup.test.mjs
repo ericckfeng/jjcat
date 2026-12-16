@@ -69,3 +69,13 @@ test('回填的一列存成我的食物：以份計、一份＝這一筆的量�
   assert.equal(lookupMyFoodForm({ id: 'e3', kcal: 300 }, null), null);
   assert.equal(lookupMyFoodForm({ id: 'e4', name: '  ', kcal: 300 }, null), null);
 });
+
+test('待查表：AI 順便填六大類份數；回填讀得到，存成我的食物也帶份數', () => {
+  assert.ok(CSV_HEAD.includes('全穀雜糧(份)') && CSV_HEAD.includes('油脂與堅果種子(份)'));
+  assert.equal(CSV_HEAD[CSV_HEAD.length - 1], '備註');
+  const csv = buildLookupCsv([{ id: 'x1', date: '2026-12-16', meal: '午餐', name: '待查', lookup: null, kcal: 0, photos: [] }]);
+  assert.equal(parseCsv(csv)[1].length, CSV_HEAD.length);   // 每一列欄位數和標題一樣
+  const r = readFilledCsv(CSV_HEAD.join(',') + '\nx1,,,,,,,,滷肉飯,520,15,20,70,4.5,1.5,0,0,0,2,');
+  assert.deepEqual(r.items, [{ id: 'x1', kcal: 520, name: '滷肉飯', p: 15, f: 20, c: 70, ex: { grain: 4.5, prot: 1.5, oil: 2 } }]);
+  assert.deepEqual(lookupMyFoodForm(r.items[0], null).ex, { grain: 4.5, prot: 1.5, oil: 2 });
+});

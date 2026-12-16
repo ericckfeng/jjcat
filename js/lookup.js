@@ -4,6 +4,7 @@
 // 或匯出「待查表」（CSV＋照片）給 AI／營養師填，再匯入回填。
 // 記錄上存 lookup: { ref, amt, n, cat }，熱量是這一筆全部（大小 × 數量）的總量。
 import { readNumber } from './numtext.js';
+import { normalizeEx } from './exfill.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -70,7 +71,9 @@ export function estimateLookup(lk) {
 
 /* ---------- 待查表（CSV） ---------- */
 // 前面幾欄是給人和 AI 看的，最後幾欄是要填的；匯入時只看「編號」和要填的欄
-export const CSV_HEAD = ['編號', '日期', '餐別', '名稱', '大小', '類別', '目前粗估(大卡)', '照片', '查到的名稱', '熱量(大卡)', '蛋白質(克)', '脂肪(克)', '碳水(克)', '備註'];
+// 六大類份數（Rev. 89）：AI 查熱量時順便估，報告的六大類才不是空的
+export const CSV_HEAD = ['編號', '日期', '餐別', '名稱', '大小', '類別', '目前粗估(大卡)', '照片', '查到的名稱', '熱量(大卡)', '蛋白質(克)', '脂肪(克)', '碳水(克)',
+  '全穀雜糧(份)', '豆魚蛋肉(份)', '蔬菜(份)', '水果(份)', '乳品(份)', '油脂與堅果種子(份)', '備註'];
 
 function csvCell(v) {
   const s = v == null ? '' : String(v);
@@ -84,7 +87,7 @@ export function toCsv(rows) {
 export function buildLookupCsv(rows) {
   const body = rows.map(r => [
     r.id, r.date, r.meal, r.name, sizeText(r.lookup), (lookupCat(r.lookup && r.lookup.cat) || {}).label || '',
-    r.kcal || '', (r.photos || []).join(' '), '', '', '', '', '', ''
+    r.kcal || '', (r.photos || []).join(' '), ...Array(CSV_HEAD.length - 8).fill('')
   ]);
   return '﻿' + toCsv([CSV_HEAD, ...body]);   // 開頭加 BOM，Excel 才不會亂碼
 }
@@ -124,6 +127,7 @@ export function readFilledCsv(text) {
   const col = (...keys) => head.findIndex(h => keys.some(k => h.includes(k)));
   const ci = { id: col('編號'), name: col('查到的名稱'), kcal: head.findIndex(h => h.includes('熱量') && !h.includes('粗估')), p: col('蛋白質'), f: col('脂肪'), c: col('碳水') };
   if (ci.kcal < 0) return { items: [], error: '找不到「熱量」這一欄' };
+  const exCol = { grain: col('全穀'), prot: col('豆魚蛋肉'), veg: col('蔬菜'), fruit: col('水果'), dairy: col('乳品'), oil: col('油脂') };
   const numOf = (v) => {
     const n = readNumber(v);   // 「約 450」「450-500」「1.2k」都讀得懂
     return n != null && n >= 0 && n <= 20000 ? n : null;
@@ -137,6 +141,8 @@ export function readFilledCsv(text) {
     const name = ci.name >= 0 ? (r[ci.name] || '').trim() : '';
     if (name) it.name = name;
     ['p', 'f', 'c'].forEach(k => { if (ci[k] >= 0) { const v = numOf(r[ci[k]]); if (v != null) it[k] = r1(v); } });
+    const ex = normalizeEx(Object.fromEntries(Object.entries(exCol).map(([k, i]) => [k, i >= 0 ? r[i] : null])));
+    if (ex) it.ex = ex;
     items.push(it);
   });
   return { items, error: items.length ? '' : '表格裡沒有填好熱量的列' };
@@ -148,7 +154,7 @@ export function readFilledCsv(text) {
 export function lookupMyFoodForm(row, lk) {
   const name = String((row && row.name) || '').trim();
   if (!name || !(row.kcal >= 0)) return null;
-  const form = { name, servingG: '', servingLabel: sizeText(lk) || '1 份', kcal: row.kcal, p: '', f: '', c: '', ex: {} };
+  const form = { name, servingG: '', servingLabel: sizeText(lk) || '1 份', kcal: row.kcal, p: '', f: '', c: '', ex: { ...(row.ex || {}) } };
   ['p', 'f', 'c'].forEach(k => { if (row[k] != null) form[k] = row[k]; });
   return form;
 }
@@ -159,5 +165,6 @@ export const AI_LOOKUP_PROMPT = [
   '請依照片、名稱、大小和類別，估算每一列「這一筆全部」的熱量和營養素。',
   '大小是用手比的：拳頭約 1 碗（240 ml）、手掌是手掌大小和厚度（約 100 克肉）、大拇指約 1 湯匙；「× 2」是 2 個。',
   '請填「查到的名稱、熱量(大卡)、蛋白質(克)、脂肪(克)、碳水(克)」，可以在「備註」寫你的依據；其他欄位（尤其是編號）不要改。',
+  '六大類份數（全穀雜糧、豆魚蛋肉、蔬菜、水果、乳品、油脂與堅果種子）也請依台灣國民健康署「食物代換表」估「這一筆全部」的份數，可以有小數，沒有的填 0。',
   '最後把整份表格用 CSV 格式回給我（包含第一列標題），不要加其他說明。'
 ].join('\n');

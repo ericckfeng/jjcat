@@ -165,13 +165,14 @@ test('待查表：匯出表格＋照片；AI 填好的整段貼回來，確認�
   expect(text).toContain('拳頭 1/3 × 2,炸物・酥皮・肥肉,360');
   expect(text).toContain('item_t_1.jpg');
   expect(text).not.toContain('item_ok');
+  expect(text).toContain('碳水(克),全穀雜糧(份),豆魚蛋肉(份)');   // AI 查熱量時順便估份數
 
   await page.fill('#lookupPaste', [
     '這是填好的：', '```csv',
-    '編號,日期,餐別,名稱,大小,類別,目前粗估(大卡),照片,查到的名稱,熱量(大卡),蛋白質(克),脂肪(克),碳水(克),備註',
-    'item_y,,,,,,,,炸春捲,320,6,18,33,兩條',
-    'item_t,,,,,,,,滷肉飯,520,15,20,70,',
-    'item_gone,,,,,,,,不見的,100,,,,', '```'
+    '編號,日期,餐別,名稱,大小,類別,目前粗估(大卡),照片,查到的名稱,熱量(大卡),蛋白質(克),脂肪(克),碳水(克),全穀雜糧(份),豆魚蛋肉(份),蔬菜(份),水果(份),乳品(份),油脂與堅果種子(份),備註',
+    'item_y,,,,,,,,炸春捲,320,6,18,33,,,,,,,兩條',
+    'item_t,,,,,,,,滷肉飯,520,15,20,70,4.5,1.5,0,0,0,2,',
+    'item_gone,,,,,,,,不見的,100,,,,,,,,,,', '```'
   ].join('\n'));
   await page.click('#lookupImportBtn');
   await expect(page.locator('#confirmModal')).toContainText('回填 2 筆');
@@ -184,10 +185,10 @@ test('待查表：匯出表格＋照片；AI 填好的整段貼回來，確認�
   const s = await appState(page);
   const all = Object.values(s.logs).flat();
   expect(all.find(i => i.id === 'item_y')).toMatchObject({ name: '炸春捲', kcal: 320, p: 6, f: 18, c: 33, pending: false, ex: null, lookup: { cat: 'fried' } });
-  expect(all.find(i => i.id === 'item_t')).toMatchObject({ name: '滷肉飯', kcal: 520, pending: false, hasPhoto: true });
+  expect(all.find(i => i.id === 'item_t')).toMatchObject({ name: '滷肉飯', kcal: 520, pending: false, hasPhoto: true, ex: { grain: 4.5, prot: 1.5, oil: 2 }, exAi: true });
   // 查到的也存成我的食物：以份計，一份＝那一筆吃的量
   expect(s.customFoods.find(f => f.name === '炸春捲')).toMatchObject({ serving: { label: '拳頭 1/3 × 2' }, perServing: { kcal: 320, p: 6, f: 18, c: 33 }, source: 'lookup' });
-  expect(s.customFoods.find(f => f.name === '滷肉飯')).toMatchObject({ perServing: { kcal: 520 }, source: 'lookup' });
+  expect(s.customFoods.find(f => f.name === '滷肉飯')).toMatchObject({ perServing: { kcal: 520 }, exPerServing: { grain: 4.5, prot: 1.5, oil: 2 }, source: 'lookup' });
   await page.goBack();
   await expect(page.locator('#lookupTile')).toBeHidden();
 });

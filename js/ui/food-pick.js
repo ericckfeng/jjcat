@@ -189,6 +189,7 @@ export function cartEntryFor(food, g, weighed) {
   if (n.sugar != null) entry.sugar = n.sugar;
   if (n.na != null) entry.na = n.na;
   if (food.ai) entry.ai = food.ai;   // AI 估算的（'photo' 拍照／'text' 用說的）
+  if (food.ai && entry.ex) entry.exAi = true;   // 份數也是 AI 估的（報告註明）
   if (cooked) entry.weighed = 'cooked';
   return { weighed: cooked ? 'cooked' : 'asis', entry };
 }

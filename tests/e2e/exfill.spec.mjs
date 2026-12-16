@@ -133,3 +133,38 @@ test('自己輸入：填了蛋白質、碳水、脂肪，按「依營養素估�
   await expect(page.locator('#add-ex-dairy')).toHaveValue('1');
   await expect(page.locator('#add-ex-oil')).toHaveValue('1');
 });
+
+test('我的資料庫：沒份數的依營養素換算 → 存成自己的版本（原本的藏起來、資料庫不改）；沒有資料庫就不出現', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('diet_tracker_v2')) return;
+    localStorage.setItem('diet_tracker_v2', JSON.stringify({
+      foodPacks: [{ id: 'pk1', name: '三總外食', updatedAt: 1, foods: [
+        { id: 'f1', name: '肉圓', brand: '彰化', serving: { g: 150 }, per100g: { kcal: 180, p: 5, c: 25, f: 7 } },
+        { id: 'f2', name: '白飯', serving: { g: 200 }, per100g: { kcal: 183, p: 3.1, c: 41, f: 0.3 }, exPer100g: { grain: 2 } }
+      ] }],
+      meta: { welcomed: true }
+    }));
+  });
+  await openApp(page);
+  await openExfill(page);
+  await expect(page.locator('[data-exfill-src=pack]')).toHaveText('我的資料庫（1）');
+  await page.click('[data-exfill-src=pack]');
+  await expect(page.locator('#exfillList')).toContainText('彰化 肉圓');
+  await page.click('#exfillRuleBtn');
+  // 一份 150 克：P 7.5、C 37.5、F 10.5 → 主食：全穀 2.5、豆魚蛋肉 0.5、油脂 1.5
+  await expect(page.locator('#exfillList')).toContainText('全穀 2.5・豆魚蛋肉 0.5・油脂 1.5');
+  await page.click('#exfillApplyBtn');
+  await expect(page.locator('#exfillNote')).toContainText('存成你自己的版本');
+  const st = await appState(page);
+  expect(st.foodPacks[0].foods[0].exPer100g).toBeUndefined();   // 資料庫原本的不改
+  const mine = st.customFoods.find(f => f.replaces === 'f1');
+  expect(mine).toMatchObject({ packId: 'pk1', name: '肉圓', brand: '彰化', exRule: true, exPer100g: { grain: 1.7, prot: 0.3, oil: 1 } });
+  await expect(page.locator('[data-exfill-src=pack]')).toHaveText('我的資料庫（0）');
+});
+
+test('沒有自己匯入的資料庫：「我的資料庫」不出現', async ({ page }) => {
+  await seed(page);
+  await openApp(page);
+  await openExfill(page);
+  await expect(page.locator('[data-exfill-src=pack]')).toBeHidden();
+});

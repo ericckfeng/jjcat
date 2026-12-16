@@ -125,7 +125,7 @@ test('拍一餐：拍照記先存成待查 → AI 幫我算（有 Key 自動開�
   const list = (await appState(page)).logs[today];
   expect(list).toHaveLength(2);   // 待查那一筆被換掉，不會多一筆 0 大卡的
   const rice = list.find(x => x.name.startsWith('白飯'));
-  expect(rice).toMatchObject({ id: pendingId, name: '白飯 150g', kcal: 273, grams: 150, ai: 'photo', meal: 'lunch', ex: { grain: 3 }, pending: false, hasPhoto: true });
+  expect(rice).toMatchObject({ id: pendingId, name: '白飯 150g', kcal: 273, grams: 150, ai: 'photo', meal: 'lunch', ex: { grain: 3 }, exAi: true, pending: false, hasPhoto: true });   // 份數是 AI 估的
   expect(rice.foodId).toBeUndefined();
   const chicken = list.find(x => x.name.startsWith('滷雞腿'));
   expect(chicken).toMatchObject({ kcal: 330, ex: { prot: 3.5, oil: 1 } });

@@ -1,5 +1,6 @@
 // ⚙️ 設定、每日目標、每餐份數分配、依體重試算、字體、版本與我的裝置
 // （從 js/app.js 拆出來；app.js 只負責依序啟動）
+import { initMacroDraft, renderMacroPlan, macroFromGrams, macroToSave, macroDraft } from './macro-plan.js';
 import * as cloud from '../cloud.js';
 import { MEAL_META, EX_META, EX_KEYS, MACRO_KEYS } from '../nutrition.js';
 import { rollingAverage, latestSmi, smiLow } from '../body.js';
@@ -298,6 +299,7 @@ export function applyCalc() {
     ...state.targets, kcal: t.kcal, p: t.p, c: t.c, f: t.f, water: t.water,
     calc: { at: now(), weight: inp.weight, activity: inp.activity, goal: inp.goal, protein: inp.protein, bmrSource: t.bmrSource, bmr: t.bmr }
   };
+  delete state.targets.macroPct;   // 試算的克數是另外算的：配比從克數重新算
   const tw = calcFatTarget();
   if (tw) { state.targets.weight = tw; state.targets.bodyFat = num($('calcTargetFat').value); }
   state.targetsAt = now();
@@ -314,6 +316,7 @@ export function fillTargetFields() {
   $('tgt-kcal').value = t.kcal;
   MACRO_KEYS.forEach(k => { $('tgt-' + k).value = t[k] ?? ''; });
   EX_KEYS.forEach(k => { $('tgt-ex-' + k).value = (t.ex && t.ex[k]) ?? ''; });
+  initMacroDraft();
   $('tgt-weight').value = t.weight ?? '';
   $('tgt-water').value = t.water ?? '';
   $('tgt-steps').value = t.steps ?? '';
@@ -457,7 +460,7 @@ export function setup() {
     applyCalc();
   });
   $('openTargetBtn').addEventListener('click', () => openScreen('scr-targets'));
-  document.querySelectorAll('.preset-btn').forEach(btn => btn.addEventListener('click', () => { $('tgt-kcal').value = btn.getAttribute('data-preset'); }));
+  document.querySelectorAll('.preset-btn').forEach(btn => btn.addEventListener('click', () => { $('tgt-kcal').value = btn.getAttribute('data-preset'); $('tgt-kcal').dispatchEvent(new Event('input')); }));
   $('deriveTargetBtn').addEventListener('click', () => {
     const ex = {};
     EX_KEYS.forEach(k => { ex[k] = num($('tgt-ex-' + k).value); });
@@ -465,6 +468,7 @@ export function setup() {
     const d = deriveFromEx(ex);
     $('tgt-kcal').value = d.kcal;
     MACRO_KEYS.forEach(k => { $('tgt-' + k).value = d[k]; });
+    macroFromGrams(d);
     showToast('已依份數試算：' + d.kcal + ' kcal（可再依營養師建議調整）');
   });
   $('saveTargetBtn').addEventListener('click', () => {
@@ -475,10 +479,12 @@ export function setup() {
     const water = num($('tgt-water').value);
     const steps = num($('tgt-steps').value);
     if (steps != null && (steps < 500 || steps > 50000)) { showError('步數下限請填 500～50000，或留空'); return; }
+    const mp = macroToSave();
+    if (mp.errors.length) { showError('三大營養素配比要先調整：\n' + mp.errors.join('\n')); return; }
     const next = {
       ...state.targets,   // 保留新版 App 加的欄位（例如試算記錄 calc）
       kcal: Math.round(kcal),
-      p: num($('tgt-p').value), c: num($('tgt-c').value), f: num($('tgt-f').value),
+      p: mp.p, c: mp.c, f: mp.f,
       ex, weight: num($('tgt-weight').value), water: water > 0 ? Math.round(water) : null,
       steps: steps > 0 ? Math.round(steps) : null
     };
@@ -486,7 +492,10 @@ export function setup() {
     if (['kcal', 'p', 'c', 'f', 'water'].some(k => (next[k] ?? null) !== (state.targets[k] ?? null))) delete next.calc;
     // 手動改目標體重：不再是用體脂率算的
     if ((next.weight ?? null) !== (state.targets.weight ?? null)) delete next.bodyFat;
+    if (mp.macroPct) next.macroPct = mp.macroPct; else delete next.macroPct;
     state.targets = next;
+    // 標準體重的算法（蛋白質下限用）：存在基本資料，會同步
+    if ((state.profile.ibwMethod || 'bmi22') !== macroDraft.method) { state.profile.ibwMethod = macroDraft.method; state.profileAt = now(); }
     state.targetsAt = now();
     persist();
     renderAll();

@@ -170,6 +170,11 @@ const scrollTo = (page, sel) => page.locator(sel).first().evaluate(el => el.scro
 { const { ctx, page } = await fresh(); await page.click('#bodySection [data-feature=glucose]'); await shot(page, '32-glucose'); await ctx.close(); }
 { const { ctx, page } = await fresh(); await page.click('#openSettingsBtn'); await shot(page, '33-settings');
   await page.click('#scr-settings [data-screen=scr-features]'); await page.locator('#featureToggles').evaluate(el => el.parentElement.scrollIntoView({ block: 'start' })); await shot(page, '34-features'); await ctx.close(); }
+// 每日目標的三大營養素配比
+{ const { ctx, page } = await fresh(); await page.click('#openSettingsBtn'); await page.click('#scr-settings [data-screen=scr-targets]');
+  await page.click('[data-macro-balance=f]'); await page.click('[data-macro-step="c:1"]');
+  await page.locator('#macroPanel').evaluate(el => el.scrollIntoView({ block: 'start' })); await shot(page, '35-macros'); await ctx.close(); }
+{ const { ctx, page } = await fresh(); await page.locator('#summaryNutr').evaluate(el => el.scrollIntoView({ block: 'center' })); await shot(page, '36-home-macros'); await ctx.close(); }
 // 6. 趨勢、報告、營養師
 { const { ctx, page } = await fresh(); await page.click('.mobile-nav-tab[data-tab=trends]'); await page.waitForTimeout(500); await shot(page, '40-trends');
   await scrollTo(page, '#vitalsCard'); await shot(page, '41-trends-vitals'); await ctx.close(); }

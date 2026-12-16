@@ -1,5 +1,6 @@
 // 首頁（記錄分頁）：今天的記錄、分頁切換與總渲染、日期與餐別、修改記錄、記錄的照片、晚上記的問時間
 // （從 js/app.js 拆出來；app.js 只負責依序啟動）
+import { intakeShare, achieved } from '../macros.js';
 import * as cloud from '../cloud.js';
 import { MEAL_KEYS, MACRO_KEYS, EX_KEYS, MACRO_META, EX_META, MEAL_META } from '../nutrition.js';
 import { kjToKcal } from '../foods.js';
@@ -90,8 +91,10 @@ export function renderSummary() {
   const hasExT = EX_KEYS.some(k => tg.ex && tg.ex[k]);
   let html = '';
   if (hasMacroT || t.macroItems) {
+    // 每項顯示「吃了／目標」和達成率；下面一行是今天吃的熱量裡三大營養素各佔幾 %，和目標配比比，少的提示可以補什麼
     html += '<div class="grid grid-cols-3 gap-2">' +
-      MACRO_KEYS.map(k => meterHTML(MACRO_META[k].label, t[k], tg[k], 'g', MACRO_META[k].bar)).join('') + '</div>';
+      MACRO_KEYS.map(k => meterHTML(MACRO_META[k].label + (tg[k] && t.macroItems ? ' ' + achieved(t[k], tg[k]) + '%' : ''), t[k], tg[k], 'g', MACRO_META[k].bar)).join('') + '</div>';
+    html += macroShareHTML(t, tg);
   }
   if (hasExT || t.exItems) {
     html += '<div class="grid grid-cols-3 sm:grid-cols-6 gap-2">' +
@@ -107,6 +110,18 @@ export function renderSummary() {
     html += `<p class="text-base font-semibold text-amber-800">⚠ 有 ${t.pending} 筆「暫估待修」，記得對照照片修正</p>`;
   }
   $('summaryNutr').innerHTML = html;
+}
+// 今天吃的熱量裡 P／C／F 各佔幾 %（以三大營養素的熱量為分母），和目標配比比較；比目標少 3% 以上提示可以補什麼
+export const MACRO_FOODS = { p: '蛋、豆腐、無糖豆漿、魚、雞胸肉', c: '糙米飯、地瓜、燕麥、水果', f: '堅果、酪梨、橄欖油' };
+export function macroShareHTML(t, tg) {
+  const share = t.macroItems ? intakeShare(t) : null;
+  if (!share) return '';
+  // 目標配比也用三大營養素熱量為分母（熱量銀行調過克數時也對得上）
+  const goal = MACRO_KEYS.every(k => tg[k] > 0) ? intakeShare(tg) : null;
+  const parts = MACRO_KEYS.map(k => MACRO_META[k].label + ' <b class="tabular-nums">' + share[k] + '%</b>' + (goal ? '<span class="text-stone-400">／' + goal[k] + '%</span>' : ''));
+  const low = goal ? MACRO_KEYS.filter(k => share[k] < goal[k] - 3) : [];
+  return `<div data-macro-share class="text-base text-stone-700 leading-relaxed"><span class="text-stone-500">吃的熱量來源${goal ? '（實際／目標）' : ''}：</span>${parts.join('・')}`
+    + (low.length ? `<div class="text-amber-800">${low.map(k => MACRO_META[k].label + '比例偏少，可以補：' + MACRO_FOODS[k]).join('；')}</div>` : '') + '</div>';
 }
 export function meterHTML(label, val, target, unit, bar) {
   const v = r1(val || 0);

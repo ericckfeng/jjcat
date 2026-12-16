@@ -16,6 +16,7 @@ import { setup as setupReportPage, buildPayload, lastReport } from './ui/report-
 import { setup as setupCloudSync, SILENT_FAIL, autoSyncOnOpen, cloudRun, renderSyncChip, renewOrMarkNeedAuth, setCloudStatus } from './ui/cloud-sync.js';
 import { setup as setupBeta, afterInviteGoogle, initInviteGate } from './ui/beta.js';
 import { setup as setupAiInbox } from './ui/ai-inbox.js';
+import { setup as setupMacroPlan } from './ui/macro-plan.js';
 import { setup as setupLibrary, loadSharedPacks } from './ui/library.js';
 import * as cloud from './cloud.js';
 
@@ -36,6 +37,7 @@ setupCloudSync();
 setupBeta();
 setupLibrary();
 setupAiInbox();
+setupMacroPlan();
 
 (async function init() {
   await loadState();

@@ -6,6 +6,10 @@ import { nightSummary } from './meals.js';
 import { buildHighlights } from './highlights.js';
 import { adviceStats } from './advice.js';
 import { vitalsSummary, bpText, glucoseText } from './vitals.js';
+import { intakeShare, achieved } from './macros.js';
+// 配比寫法：P 20%・C 50%・F 30%
+const shareText = (s) => (s ? MACRO_KEYS.map(k => MACRO_META[k].short + ' ' + s[k] + '%').join('・') : '');
+const goalShare = (tg) => (MACRO_KEYS.every(k => tg[k] > 0) ? intakeShare(tg) : null);
 const EXTRA_MEASURES = MEASURES.filter(m => m.key !== 'weight' && m.key !== 'waist');
 
 const WEEK = '日一二三四五六';
@@ -179,8 +183,10 @@ export async function buildReportHTML(ctx, opts) {
     h += '<div class="stats" style="margin-top:6px">';
     MACRO_KEYS.forEach(k => {
       const pct = macroKcal ? Math.round((s.avgMacro[k] || 0) * MACRO_META[k].kcalPerG / macroKcal * 100) : null;
-      h += stat('平均' + MACRO_META[k].label, fmt(s.avgMacro[k], 1) + ' g', (tg[k] ? '目標 ' + fmt(tg[k], 1) + ' g・' : '') + (pct != null ? '佔熱量 ' + pct + '%' : ''));
+      h += stat('平均' + MACRO_META[k].label, fmt(s.avgMacro[k], 1) + ' g', (tg[k] ? '目標 ' + fmt(tg[k], 1) + ' g・達成 ' + achieved(s.avgMacro[k], tg[k]) + '%・' : '') + (pct != null ? '佔熱量 ' + pct + '%' : ''));
     });
+    const gs = goalShare(tg);
+    h += stat('熱量配比（實際）', shareText(intakeShare(s.avgMacro)), gs ? '目標 ' + shareText(gs) : '');
     h += stat('營養素有填', s.macroDays + ' 天', '僅計入有填的記錄');
     if (s.fiberDays) h += stat('平均膳食纖維', fmt(s.avgFiber, 1) + ' g', fiberNote(s));
     h += '</div>';
@@ -189,6 +195,7 @@ export async function buildReportHTML(ctx, opts) {
   // 每日總表
   h += '<h2>每日總表</h2><div class="tw"><table><thead><tr><th>日期</th><th>熱量</th>';
   if (anyMacro) MACRO_KEYS.forEach(k => { h += `<th>${MACRO_META[k].label}</th>`; });
+  if (anyMacro) h += '<th>配比%<br>P/C/F</th>';
   if (anyEx) EX_KEYS.forEach(k => { h += `<th>${EX_META[k].short}</th>`; });
   if (cols.weight) h += '<th>體重</th>';
   if (cols.bmi) h += '<th>BMI</th>';
@@ -204,6 +211,7 @@ export async function buildReportHTML(ctx, opts) {
   // 目標列
   h += `<tr class="tgt"><td class="l">目標</td><td>${fmt(tg.kcal)}</td>`;
   if (anyMacro) MACRO_KEYS.forEach(k => { h += `<td>${tg[k] ? fmt(tg[k], 1) : ''}</td>`; });
+  if (anyMacro) { const gs = goalShare(tg); h += `<td>${gs ? MACRO_KEYS.map(k => gs[k]).join('/') : ''}</td>`; }
   if (anyEx) EX_KEYS.forEach(k => { h += `<td>${tg.ex && tg.ex[k] ? fmt(tg.ex[k], 1) : ''}</td>`; });
   if (cols.weight) h += `<td>${tg.weight ? tg.weight : ''}</td>`;
   if (cols.bmi) h += '<td>18.5–24</td>';
@@ -222,6 +230,7 @@ export async function buildReportHTML(ctx, opts) {
     h += `<tr class="${empty ? 'empty' : ''}"><td class="l">${dw(d)}</td>`;
     h += `<td class="${!empty && t.kcal > tg.kcal ? 'over' : ''}">${empty ? '–' : fmt(t.kcal)}${t.pending ? '*' : ''}</td>`;
     if (anyMacro) MACRO_KEYS.forEach(k => { h += `<td class="${cmpClass(t.macroItems ? t[k] : null, tg[k], false)}">${t.macroItems ? fmt(t[k], 1) : ''}</td>`; });
+    if (anyMacro) { const sh = t.macroItems ? intakeShare(t) : null; h += `<td>${sh ? MACRO_KEYS.map(k => sh[k]).join('/') : ''}</td>`; }
     if (anyEx) EX_KEYS.forEach(k => { h += `<td class="${cmpClass(t.exItems ? t.ex[k] : null, tg.ex && tg.ex[k], k === 'veg' || k === 'fruit' || k === 'dairy')}">${t.exItems ? fmt(t.ex[k], 1) : ''}</td>`; });
     if (cols.weight) h += `<td>${dd.weight ?? ''}</td>`;
     if (cols.bmi) { const b = calcBmi(dd.weight, height); h += `<td class="${b != null && (b >= 24 || b < 18.5) ? 'under' : ''}">${b ?? ''}</td>`; }
@@ -362,7 +371,9 @@ export function buildReportText(ctx, opts) {
   }
   lines.push('記錄 ' + s.loggedDays + ' 天｜平均 ' + (s.avgKcal != null ? fmt(s.avgKcal) : '–') + ' kcal（目標 ' + fmt(tg.kcal) + '），超標 ' + s.overDays + ' 天');
   if (s.macroDays) {
-    lines.push('三大營養素平均：' + MACRO_KEYS.map(k => MACRO_META[k].label + ' ' + fmt(s.avgMacro[k], 1) + (tg[k] ? '/' + fmt(tg[k], 1) : '') + 'g').join('、'));
+    lines.push('三大營養素平均：' + MACRO_KEYS.map(k => MACRO_META[k].label + ' ' + fmt(s.avgMacro[k], 1) + (tg[k] ? '/' + fmt(tg[k], 1) + 'g（' + achieved(s.avgMacro[k], tg[k]) + '%）' : 'g')).join('、'));
+    const gs = goalShare(tg);
+    lines.push('熱量配比：實際 ' + shareText(intakeShare(s.avgMacro)) + (gs ? '｜目標 ' + shareText(gs) : ''));
   }
   if (s.fiberDays) lines.push('膳食纖維平均 ' + fmt(s.avgFiber, 1) + ' g（' + fiberNote(s) + '）');
   if (s.exDays) {

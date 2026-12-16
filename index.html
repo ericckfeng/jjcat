@@ -928,13 +928,41 @@
         <button type="button" data-preset="2200" class="preset-btn">增肌 2200</button>
       </div>
       <label class="block"><span class="scr-label">每日熱量 (kcal)</span><input id="tgt-kcal" type="number" inputmode="numeric" min="800" max="6000" step="50" class="field font-semibold tabular-nums" /></label>
-      <div>
-        <div class="scr-label">三大營養素（公克，可留空）</div>
-        <div class="grid grid-cols-3 gap-2">
-          <label class="block"><span class="block text-sm text-stone-600">蛋白質</span><input id="tgt-p" type="number" inputmode="decimal" min="0" step="any" class="field text-center tabular-nums" /></label>
-          <label class="block"><span class="block text-sm text-stone-600">碳水</span><input id="tgt-c" type="number" inputmode="decimal" min="0" step="any" class="field text-center tabular-nums" /></label>
-          <label class="block"><span class="block text-sm text-stone-600">脂肪</span><input id="tgt-f" type="number" inputmode="decimal" min="0" step="any" class="field text-center tabular-nums" /></label>
+      <!-- 三大營養素配比（js/macros.js、js/ui/macro-plan.js）：百分比、克數都可以改，調一項由選的那一項補 -->
+      <div id="macroPanel" class="rounded-2xl bg-white border border-stone-200 p-3 space-y-3">
+        <div class="scr-label mb-0">三大營養素配比（百分比、克數都可以改）</div>
+        <p id="macroIbw" class="text-base text-stone-600 leading-relaxed"></p>
+        <div id="macroIbwMethods" class="hidden grid grid-cols-1 gap-2"></div>
+        <div class="space-y-2">
+          <div class="macro-row" data-macro-row="p">
+            <span class="macro-name">蛋白質</span>
+            <span class="macro-step"><button type="button" data-macro-step="p:-1" class="toggle-btn" aria-label="蛋白質少 1%">−</button><input id="tgt-pp" data-macro-pct="p" type="number" inputmode="decimal" step="any" min="0" max="100" class="field text-center tabular-nums" /><span>%</span><button type="button" data-macro-step="p:1" class="toggle-btn" aria-label="蛋白質多 1%">＋</button></span>
+            <span class="macro-g"><input id="tgt-p" data-macro-g="p" type="number" inputmode="decimal" min="0" step="any" class="field text-center tabular-nums" /><span>克</span></span>
+            <span id="macroPerKg-p" class="macro-kg"></span>
+          </div>
+          <div class="macro-row" data-macro-row="c">
+            <span class="macro-name">碳水</span>
+            <span class="macro-step"><button type="button" data-macro-step="c:-1" class="toggle-btn" aria-label="碳水少 1%">−</button><input id="tgt-cp" data-macro-pct="c" type="number" inputmode="decimal" step="any" min="0" max="100" class="field text-center tabular-nums" /><span>%</span><button type="button" data-macro-step="c:1" class="toggle-btn" aria-label="碳水多 1%">＋</button></span>
+            <span class="macro-g"><input id="tgt-c" data-macro-g="c" type="number" inputmode="decimal" min="0" step="any" class="field text-center tabular-nums" /><span>克</span></span>
+            <span id="macroPerKg-c" class="macro-kg"></span>
+          </div>
+          <div class="macro-row" data-macro-row="f">
+            <span class="macro-name">脂肪</span>
+            <span class="macro-step"><button type="button" data-macro-step="f:-1" class="toggle-btn" aria-label="脂肪少 1%">−</button><input id="tgt-fp" data-macro-pct="f" type="number" inputmode="decimal" step="any" min="0" max="100" class="field text-center tabular-nums" /><span>%</span><button type="button" data-macro-step="f:1" class="toggle-btn" aria-label="脂肪多 1%">＋</button></span>
+            <span class="macro-g"><input id="tgt-f" data-macro-g="f" type="number" inputmode="decimal" min="0" step="any" class="field text-center tabular-nums" /><span>克</span></span>
+            <span id="macroPerKg-f" class="macro-kg"></span>
+          </div>
         </div>
+        <div>
+          <div class="text-base font-semibold text-stone-700">調一項時，多的／少的由誰補？</div>
+          <div id="macroBalance" class="grid grid-cols-3 gap-2 mt-1"></div>
+        </div>
+        <p id="macroNote" class="hidden rounded-xl whitespace-pre-line p-2 text-base leading-relaxed"></p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="macroSuggestBtn" class="btn-secondary">用建議值</button>
+          <button type="button" id="macroClearBtn" class="btn-secondary">不設定</button>
+        </div>
+        <p class="text-sm text-stone-500 leading-relaxed">建議值：蛋白質＝標準體重 × 1.2 克（至少 15%），脂肪 30%，碳水是剩下的。營養師的處方直接改上面的數字。</p>
       </div>
       <div>
         <div class="scr-label">六大類份數（可留空）</div>

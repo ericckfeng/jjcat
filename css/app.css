@@ -341,3 +341,16 @@ button.mascot-chip { cursor: pointer; }
 /* 意見回饋的類型：大按鈕，選到的有綠框 */
 .fb-kind { display: block; width: 100%; text-align: left; padding: .85rem 1rem; font-size: 1.125rem; font-weight: 600; border: 2px solid var(--stone-200, #e7e5e4); border-radius: 1rem; background: #fff; color: #1c1917; }
 .fb-kind[aria-pressed="true"] { border-color: #059669; background: #ecfdf5; color: #064e3b; }
+
+/* 三大營養素配比（每日目標）：名稱一行；− % ＋ 和克數在下一行（放不下就換行）；每公斤幾克在最下面 */
+.macro-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; padding: .6rem 0; border-top: 1px solid #f5f5f4; }
+.macro-row:first-child { border-top: 0; }
+.macro-name { flex-basis: 100%; font-weight: 700; font-size: 1.0625rem; color: var(--stone-700, #44403c); }
+.macro-step { display: flex; align-items: center; gap: .35rem; }
+.macro-step .toggle-btn { width: 2.75rem; flex-shrink: 0; padding-left: 0; padding-right: 0; }
+.macro-step .field { width: 5.25rem; min-width: 0; padding-left: .25rem; padding-right: .25rem; }
+.macro-g { display: flex; align-items: center; gap: .35rem; }
+.macro-g .field { width: 5.25rem; min-width: 0; padding-left: .25rem; padding-right: .25rem; }
+.macro-kg { flex-basis: 100%; font-size: .9375rem; color: #78716c; }
+.macro-kg:empty { display: none; }
+.macro-row.is-warn .field[data-macro-pct] { border-color: #f59e0b; background: #fffbeb; }

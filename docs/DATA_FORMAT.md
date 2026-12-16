@@ -68,6 +68,8 @@
 | `targets.bodyFat` | （v23 起）目標體脂率（%）。用它算出目標體重 `targets.weight`（假設去脂體重不變）。手動改目標體重就刪掉 |
 | `targets.mealEx` | （v29 起）營養師給的每餐份數：`{ breakfast: { grain, prot, veg, fruit, dairy, oil }, lunch, dinner, snack }`，只存有填的餐別和類別。用來顯示「這一餐還差什麼」。沒有＝沒設（不顯示）。舊版 App 存目標時會把它弄掉 |
 | `targets.bank` | （v22 起）`true`＝開啟熱量銀行（一週總量控管）。沒有＝關閉（預設）。舊版 App 存目標時會把它弄掉，結果是關閉 |
+| `targets.macroPct` | （Rev. 83 起）三大營養素配比 `{ p, c, f }`（佔目標熱量 %，小數一位，加起來 100）。`targets.p／c／f` 克數照舊存（由配比和熱量算出），舊版 App 只看克數。沒有＝沒用配比設定（只有克數或都沒填）。和克數對不上時（例如舊版改了克數）以克數為準重新算。依體重試算寫入新目標時刪掉。舊版 App 存目標時會把它弄掉，結果是下次從克數算 |
+| `profile.ibwMethod` | （Rev. 83 起）標準體重的算法：`bmi22`（國健署 身高²×22，預設）、`devine`、`robinson`（要性別）。用來算蛋白質下限（標準體重 × 1.2 克）。沒有＝`bmi22` |
 | `profile.birthYear` | 出生年（西元），用來算年齡 |
 | `profile.sugarCare` | （v31 起）`true`＝「我在控制血糖」：選到糯米類食物時提醒。沒有＝關。Rev. 59 起也讓「血糖」功能預設打開 |
 | `profile.features` | （Rev. 59 起）功能開關 `{ weight, water, exercise, sleep, note, bodycomp, bp, glucose: true｜false }`，只存使用者動過的。沒設過照預設：血壓、血糖關（控制血糖的人血糖開），其他開（`js/features.js`）。關掉只是首頁不顯示、小芽不提醒、小成就不列那一組，資料都在 |

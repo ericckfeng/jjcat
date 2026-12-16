@@ -67,3 +67,8 @@ test('自己輸入順便存：有照標示算就存以克計（一份＝一份�
   const plain = formFromManual({ name: '便當', nutr: { kcal: 750, p: 30, ex: { grain: 4 } } });
   assert.deepEqual(plain, { name: '便當', servingG: '', servingLabel: '', kcal: 750, p: 30, f: '', c: '', ex: { grain: 4 } });
 });
+
+test('自己輸入順便存：標示有「每一份量」的，一份＝標示的克數（不是這次吃的）；糖、鈉也存', () => {
+  const form = formFromManual({ name: '蘇打餅', nutr: { kcal: 264 }, label: { g: 100, kcal: 440, p: 9, f: 16, c: 65.3, sugar: 4, na: 500, servingG: 30 }, grams: 60 });
+  assert.deepEqual([form.servingG, form.kcal, form.p, form.sugar, form.na], [30, 132, 2.7, 1.2, 150]);
+});

@@ -132,7 +132,8 @@ export function formFromManual({ name, nutr, label, grams, mult = 1 }) {
     const g = label.servingG > 0 ? label.servingG : r1(grams / (mult || 1));
     const m = g / label.g;
     Object.assign(form, { servingG: g, kcal: Math.round(label.kcal * m) });
-    ['p', 'f', 'c', 'sugar'].forEach(k => { form[k] = label[k] == null ? '' : r1(label[k] * m); });
+    ['p', 'f', 'c'].forEach(k => { form[k] = label[k] == null ? '' : r1(label[k] * m); });
+    if (label.sugar != null) form.sugar = r1(label.sugar * m);
     if (label.na != null) form.na = Math.round(label.na * m);
   }
   ['p', 'f', 'c'].forEach(k => { if (form[k] == null) form[k] = ''; });

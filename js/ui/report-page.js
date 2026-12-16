@@ -10,7 +10,7 @@ import { requiredRev } from '../version.js';
 import { isMyFoodsFile } from '../packs.js';
 import { todaysAdvice, activeAdvice, toggleDone, splitAdvice } from '../advice.js';
 import { bpText, glucoseText } from '../vitals.js';
-import { $, addDays, datesBetween, dayTotals, esc, fmt, fmtMD, getPhoto, mergeImport, now, num, openConfirm, parseDate, persist, persistLocal, r1, showError, showToast, state, todayStr, tombstone, touch, ui, uid } from './core.js';
+import { $, addDays, datesBetween, dayTotals, esc, fmt, fmtMD, getPhoto, itemSodiumSugar, mergeImport, now, num, openConfirm, parseDate, persist, persistLocal, r1, showError, showToast, state, todayStr, tombstone, touch, ui, uid } from './core.js';
 import { morePhotoKeys, renderAll, renderBanners } from './today.js';
 import { getDay, setDayField } from './body-log.js';
 import { importMyFoods, importPack } from './my-foods.js';
@@ -70,7 +70,7 @@ export function setReportRange(days) {
   $('rptFrom').value = addDays(ui.date, -(days - 1));
 }
 export function reportContext() {
-  return { state, dayTotals, rangeStats, datesBetween, esc, fmt, r1, num, fmtMD, parseDate, getPhoto, calcBmi, addDays };
+  return { state, dayTotals, rangeStats, datesBetween, esc, fmt, r1, num, fmtMD, parseDate, getPhoto, calcBmi, addDays, itemSodiumSugar };
 }
 /* ---------------- 備份 / 匯出 ---------------- */
 export function downloadBlob(filename, content, mime) {

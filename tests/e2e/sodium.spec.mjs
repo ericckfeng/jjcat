@@ -54,3 +54,33 @@ test('營養標示填了糖、鈉：記下來存在記錄上', async ({ page }) 
   const it = (await appState(page)).logs[d][0];
   expect([it.kcal, it.sugar, it.na]).toEqual([240, 1.5, 225]);
 });
+
+test('每日餐點明細：每一筆和每天的 P／C／F 佔比；有鈉、糖資料的前面標 ◆；每天的鈉、糖合計', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('diet_tracker_v2')) return;
+    const iso = (n) => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    localStorage.setItem('diet_tracker_v2', JSON.stringify({
+      logs: { [iso(-1)]: [
+        { id: 'n1', name: '泡麵', kcal: 450, meal: 'lunch', p: 9, c: 60, f: 19, na: 2600, sugar: 4, multiplier: 1, updatedAt: 1 },
+        { id: 'n2', name: '茶葉蛋', kcal: 75, meal: 'lunch', p: 7, c: 0, f: 5, ex: { prot: 1 }, exRule: true, multiplier: 1, updatedAt: 1 }
+      ] },
+      meta: { welcomed: true }
+    }));
+  });
+  await openApp(page);
+  await page.click('.mobile-nav-tab[data-tab=report]');
+  await page.click('[data-days="7"]');
+  await page.click('#genReportBtn');
+  const rpt = page.locator('#reportArea');
+  await expect(rpt).toContainText('◆＝有鈉、糖的資料');
+  // 泡麵：P 9×4=36、C 240、F 171 → 8%／54%／38%
+  const noodle = rpt.locator('.item', { hasText: '泡麵' });
+  await expect(noodle).toContainText('◆');
+  await expect(noodle).toContainText('P9(8%) C60(54%) F19(38%)');
+  await expect(noodle).toContainText('鈉2,600mg 糖4g');
+  await expect(rpt.locator('.item', { hasText: '茶葉蛋' })).not.toContainText('◆');
+  await expect(rpt.locator('.item', { hasText: '茶葉蛋' })).toContainText('豆魚蛋肉1（換算）');
+  await expect(rpt.locator('.day')).toContainText('◆ 鈉 2,600 mg・糖 4 g');
+  await expect(rpt.locator('.day')).toContainText('鈉超過 2,400');
+  await expect(rpt).toContainText('1 筆是依蛋白質、碳水、脂肪換算的');
+});

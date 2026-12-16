@@ -116,7 +116,7 @@ export function exFromPaste(text) {
 export function logCandidates(logs, dates) {
   const out = [];
   dates.forEach(date => (logs[date] || []).forEach(it => {
-    if (!it || it.pending || !(Number(it.kcal) > 0) || it.exAi) return;
+    if (!it || it.pending || !(Number(it.kcal) > 0) || it.exAi || it.exRule) return;
     if (it.ex && Object.values(it.ex).some(v => Number(v) > 0)) return;
     out.push({ kind: 'log', date, id: it.id, name: it.name, amount: it.grams ? Math.round(it.grams) + ' g' : it.servings ? it.servings + ' 份' : '', kcal: Math.round(it.kcal), p: it.p, c: it.c, f: it.f });
   }));
@@ -125,4 +125,55 @@ export function logCandidates(logs, dates) {
 // 編上「第幾筆」（給 AI 的編號），最多 MAX_ROWS 筆
 export function numberRows(rows) {
   return rows.slice(0, MAX_ROWS).map((r, i) => ({ ...r, no: i + 1 }));
+}
+
+/* ---------- (A) 不用 AI：依營養素換算份數（國健署食物代換表每份的營養素反推） ---------- */
+// 碳水、蛋白質、脂肪分不出來自哪一類（飯、水果、牛奶的碳水都一樣），所以要選「這是什麼類的食物」，名稱看得出來的先猜好
+export const RULE_CATS = [
+  { key: 'grain', label: '主食・便當・小吃・點心', icon: '🍚' },
+  { key: 'prot', label: '肉魚蛋豆', icon: '🥚' },
+  { key: 'dairy', label: '奶類', icon: '🥛' },
+  { key: 'fruit', label: '水果・果汁', icon: '🍎' },
+  { key: 'veg', label: '蔬菜', icon: '🥬' },
+  { key: 'oil', label: '油脂・堅果', icon: '🥜' }
+];
+const CAT_WORDS = [
+  ['grain', /便當|飯|麵|粥|餃|包子|饅頭|吐司|麵包|三明治|漢堡|披薩|粽|米糕|蛋餅|餅乾|蛋糕/],   // 混合的餐點先算主食
+  ['dairy', /牛奶|鮮奶|奶粉|優格|優酪|起司|乳酪|拿鐵|奶茶(?!.*珍珠)/],
+  ['oil', /堅果|花生|腰果|杏仁|核桃|開心果|芝麻|瓜子|酪梨|奶油|美乃滋/],
+  ['fruit', /[蘋芭香木鳳葡奇番]果|香蕉|橘|柳丁|橙|葡萄|西瓜|木瓜|芒果|鳳梨|奇異果|草莓|蓮霧|芭樂|水梨|柿|果汁/],
+  ['veg', /青菜|高麗菜|菠菜|地瓜葉|空心菜|花椰菜|沙拉(?!.*(雞|蛋|鮪))|燙.*菜|炒.*菜|蔬菜|菇/],
+  ['prot', /雞胸|雞腿|雞肉|豬|牛排|牛肉|魚|蝦|蛋(?!糕|餅|捲)|豆腐|豆干|豆漿|毛豆|鮪魚|鮭魚|滷味/]
+];
+export function guessCat(name) {
+  const s = String(name || '');
+  const hit = CAT_WORDS.find(([, re]) => re.test(s));
+  return hit ? hit[0] : 'grain';
+}
+// 份數到 0.5（營養師慣用），太少的不列；p／c／f 都沒有回 null
+export function exFromMacros(n, cat) {
+  const p = Number(n && n.p) || 0, c = Number(n && n.c) || 0, f = Number(n && n.f) || 0;
+  if (!(n && (n.p != null || n.c != null || n.f != null)) || !(p + c + f > 0)) return null;
+  const half = (x) => Math.round(Math.max(0, x) * 2) / 2;
+  let ex = {};
+  if (cat === 'prot') {
+    const pr = p / 7;
+    ex = { prot: pr, grain: c / 15, oil: (f - pr * 5) / 5 };
+  } else if (cat === 'dairy') {
+    const d = p / 8;
+    ex = { dairy: d, grain: (c - d * 12) / 15, oil: (f - d * 4) / 5 };   // 多的碳水（加糖）算全穀、多的脂肪算油脂
+  } else if (cat === 'fruit') {
+    ex = { fruit: c / 15 };
+  } else if (cat === 'veg') {
+    ex = { veg: c / 5, oil: f / 5 };   // 炒的、拌的青菜：油算油脂
+  } else if (cat === 'oil') {
+    ex = { oil: f / 5 };
+  } else {   // 主食、便當、小吃、點心：碳水→全穀，扣掉全穀的蛋白質→豆魚蛋肉，扣掉豆魚蛋肉的脂肪→油脂
+    const g = c / 15;
+    const pr = (p - g * 2) / 7;
+    ex = { grain: g, prot: pr, oil: (f - Math.max(0, pr) * 5) / 5 };
+  }
+  const out = {};
+  Object.entries(ex).forEach(([k, v]) => { const x = half(v); if (x > 0) out[k] = x; });
+  return Object.keys(out).length ? out : null;
 }

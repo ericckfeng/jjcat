@@ -99,3 +99,37 @@ test('拍營養標示：AI 順便估一份的六大類份數，照吃的量換�
   const it = (await appState(page)).logs[today].find(x => x.name === '高纖蘇打餅');
   expect(it).toMatchObject({ ex: { grain: 2.3, oil: 1.5 }, exAi: true, label: { ex: { grain: 1.5, oil: 1 } } });
 });
+
+test('不用 AI：依營養素換算；類別照名稱猜、可以改，份數跟著重算；沒有營養素的算不出來；標「換算」', async ({ page }) => {
+  await seed(page);
+  await openApp(page);
+  await openExfill(page);
+  await page.click('#exfillRuleBtn');
+  // 洋芋片（P3 C25 F14）照名稱猜「主食・點心」：全穀 1.5、油脂 3
+  await expect(page.locator('[data-exfill-cat="1"]')).toHaveValue('grain');
+  await expect(page.locator('#exfillList .pick-row').first()).toContainText('全穀 1.5・油脂 3');
+  await expect(page.locator('#exfillList')).toContainText('沒有蛋白質、碳水、脂肪，算不出來');
+  await expect(page.locator('[data-exfill-no="2"]')).toBeDisabled();
+  // 改成「油脂・堅果」：只有油脂 3
+  await page.selectOption('[data-exfill-cat="1"]', 'oil');
+  await expect(page.locator('#exfillList .pick-row').first()).toContainText('油脂 3');
+  await expect(page.locator('#exfillList .pick-row').first()).not.toContainText('全穀');
+  await page.click('#exfillApplyBtn');
+  await expect(page.locator('#exfillNote')).toContainText('依營養素換算');
+  expect(await entry(page, 'a')).toMatchObject({ ex: { oil: 3 }, exRule: true });
+});
+
+test('自己輸入：填了蛋白質、碳水、脂肪，按「依營養素估份數」（類別照名稱猜）', async ({ page }) => {
+  await openApp(page);
+  await page.click('[data-screen=scr-manual]');
+  await page.fill('#foodNameInput', '鮮奶 240ml');
+  await page.click('#addMore > summary');
+  await page.click('#addNutrDetails > summary');
+  await page.fill('#add-p', '8');
+  await page.fill('#add-c', '12');
+  await page.fill('#add-f', '8');
+  await page.click('[data-ex-rule=add]');
+  await expect(page.locator('#add-excat')).toHaveValue('dairy');
+  await expect(page.locator('#add-ex-dairy')).toHaveValue('1');
+  await expect(page.locator('#add-ex-oil')).toHaveValue('1');
+});

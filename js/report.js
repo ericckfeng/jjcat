@@ -24,8 +24,13 @@ function coverNote(days, share) {
   return days + ' 天有資料・只算 ' + pct + '% 的記錄' + (pct < 100 ? '，實際會更多' : '');
 }
 // 期間內六大類份數是 AI 估的記錄有幾筆（exAi）
-function exAiCount(logs, dates) {
-  return dates.reduce((n, d) => n + (logs[d] || []).filter(it => it && it.exAi && it.ex).length, 0);
+function exAiCount(logs, dates, flag = 'exAi') {
+  return dates.reduce((n, d) => n + (logs[d] || []).filter(it => it && it[flag] && it.ex).length, 0);
+}
+// 「其中 3 筆是 AI 估的、2 筆依營養素換算」
+function exEstText(logs, dates) {
+  const a = exAiCount(logs, dates), r = exAiCount(logs, dates, 'exRule');
+  return [a ? a + ' 筆是 AI 依食物代換表估的' : '', r ? r + ' 筆是依蛋白質、碳水、脂肪換算的' : ''].filter(Boolean).join('、');
 }
 function fiberNote(s) {
   const pct = Math.round(s.fiberShare * 100);
@@ -143,6 +148,7 @@ const hlTitle = (n) => (n === 7 ? '本週重點' : '本期重點');
 export async function buildReportHTML(ctx, opts) {
   inject();
   const { state, dayTotals, rangeStats, datesBetween, esc, fmt, r1, num, fmtMD, parseDate, getPhoto, calcBmi } = ctx;
+  const sodiumSugar = ctx.itemSodiumSugar || (() => null);
   const height = state.profile.height;
   const dates = datesBetween(opts.from, opts.to);
   const s = rangeStats(dates);
@@ -291,8 +297,8 @@ export async function buildReportHTML(ctx, opts) {
   if (cols.sleepQ) h += '<td></td>';
   if (night.days) h += `<td>${fmt(night.kcal)}</td>`;
   h += '</tr></tbody></table></div>';
-  const exAi = exAiCount(state.logs, dates);
-  if (anyEx && exAi) h += `<p class="sub">＊六大類份數有 ${exAi} 筆是 AI 依食物代換表估的（營養標示、自己輸入的沒有份數）。</p>`;
+  const exEst = exEstText(state.logs, dates);
+  if (anyEx && exEst) h += `<p class="sub">＊六大類份數有 ${exEst}（營養標示、自己輸入的沒有份數）。</p>`;
   h += '<div class="muted" style="margin-top:4px">紅字＝超過目標 10% 以上；橘字＝蔬菜／水果／乳品低於目標；* ＝當天有暫估待修的記錄（熱量欄）或含補眠（睡眠欄）。昨晚的睡眠記在起床那天（含當天補眠），橘字＝不到 6 小時。營養素與份數只計入有填的記錄。' + (night.days ? '夜間＝晚上 10 點到早上 7 點吃的（不含早餐與事後補記），只記錄供參考。' : '') + '</div>';
 
   // 血壓、血糖（有記才列）
@@ -327,6 +333,7 @@ export async function buildReportHTML(ctx, opts) {
   // 每日明細
   if (opts.withDetails) {
     h += '<h2>每日餐點明細</h2>';
+    h += '<p class="sub">◆＝有鈉、糖的資料（算進鈉、糖的統計）；P／C／F 後面的 % 是佔這一筆（或這一天）三大營養素熱量的比例；份數標「AI 估」「換算」的不是標示或資料庫的數字。</p>';
     for (let i = 0; i < dates.length; i++) {
       const d = dates[i];
       const list = state.logs[d] || [];
@@ -334,7 +341,10 @@ export async function buildReportHTML(ctx, opts) {
       const hasDay = Object.keys(dd).some(k => k !== '_t');
       if (!list.length && !hasDay) continue;
       const t = s.totals[i];
-      h += `<div class="day"><div class="dayh"><span>${dw(d)}</span><span>${fmt(t.kcal)} kcal${t.macroItems ? '　<span class="sub">P ' + fmt(t.p, 1) + '・C ' + fmt(t.c, 1) + '・F ' + fmt(t.f, 1) + ' g</span>' : ''}</span></div>`;
+      const dsh = t.macroItems ? intakeShare(t) : null;
+      const dayNs = [t.naItems ? '鈉 ' + fmt(t.na) + ' mg' : '', t.sugarItems ? '糖 ' + fmt(t.sugar, 1) + ' g' : ''].filter(Boolean).join('・');
+      h += `<div class="day"><div class="dayh"><span>${dw(d)}</span><span>${fmt(t.kcal)} kcal${t.macroItems ? '　<span class="sub">' + MACRO_KEYS.map(k => MACRO_META[k].short + ' ' + fmt(t[k], 1) + 'g' + (dsh ? '（' + dsh[k] + '%）' : '')).join('・') + '</span>' : ''}</span></div>`;
+      if (dayNs) h += `<div class="sub" style="text-align:right">◆ ${dayNs}${t.naItems && t.na > NA_LIMIT ? ' <span class="over">鈉超過 ' + fmt(NA_LIMIT) + '</span>' : ''}</div>`;
       for (const meal of MEAL_KEYS) {
         const items = list.filter(it => it.meal === meal).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
         if (!items.length) continue;
@@ -348,10 +358,15 @@ export async function buildReportHTML(ctx, opts) {
           const sub = [];
           if (it.time) sub.push(esc(it.time));
           if (it.multiplier && it.multiplier !== 1) sub.push('×' + it.multiplier + '份');
-          if (it.p != null || it.c != null || it.f != null) sub.push('P' + fmt(it.p || 0, 1) + ' C' + fmt(it.c || 0, 1) + ' F' + fmt(it.f || 0, 1));
-          if (it.ex) sub.push(EX_KEYS.filter(k => it.ex[k]).map(k => EX_META[k].short + fmt(it.ex[k], 1)).join(' '));
+          if (it.p != null || it.c != null || it.f != null) {
+            const ish = intakeShare(it);
+            sub.push(MACRO_KEYS.map(k => MACRO_META[k].short + fmt(it[k] || 0, 1) + (ish ? '(' + ish[k] + '%)' : '')).join(' '));
+          }
+          const ns = sodiumSugar(it);
+          if (ns) sub.push([ns.na != null ? '鈉' + fmt(ns.na) + 'mg' : '', ns.sugar != null ? '糖' + fmt(ns.sugar, 1) + 'g' : ''].filter(Boolean).join(' '));
+          if (it.ex) sub.push(EX_KEYS.filter(k => it.ex[k]).map(k => EX_META[k].short + fmt(it.ex[k], 1)).join(' ') + (it.exAi ? '（AI 估）' : it.exRule ? '（換算）' : ''));
           if (it.srcName) sub.push('資料來源：' + esc(it.srcName));
-          h += `<div class="item">${img}<div class="nm">${esc(it.name)}${it.pending ? '<span class="tag">暫估待修</span>' : ''}<div class="sub">${sub.join('・')}</div></div><div class="kc">${fmt(it.kcal)}</div></div>`;
+          h += `<div class="item">${img}<div class="nm">${ns ? '<b title="有鈉、糖的資料">◆</b> ' : ''}${esc(it.name)}${it.pending ? '<span class="tag">暫估待修</span>' : ''}<div class="sub">${sub.join('・')}</div></div><div class="kc">${fmt(it.kcal)}</div></div>`;
         }
         h += '</div>';
       }
@@ -415,8 +430,8 @@ export function buildReportText(ctx, opts) {
   if (s.naDays) lines.push('鈉平均 ' + fmt(s.avgNa) + ' mg（建議不超過 ' + fmt(NA_LIMIT) + '；' + coverNote(s.naDays, s.naShare) + '）');
   if (s.sugarDays) lines.push('糖平均 ' + fmt(s.avgSugar, 1) + ' g（' + coverNote(s.sugarDays, s.sugarShare) + '）');
   if (s.exDays) {
-    const exAi = exAiCount(state.logs, dates);
-    lines.push('六大類平均份數：' + EX_KEYS.map(k => EX_META[k].short + ' ' + fmt(s.avgEx[k], 1) + (tg.ex && tg.ex[k] ? '/' + fmt(tg.ex[k], 1) : '')).join('、') + (exAi ? '（其中 ' + exAi + ' 筆是 AI 估的）' : ''));
+    const exEst = exEstText(state.logs, dates);
+    lines.push('六大類平均份數：' + EX_KEYS.map(k => EX_META[k].short + ' ' + fmt(s.avgEx[k], 1) + (tg.ex && tg.ex[k] ? '/' + fmt(tg.ex[k], 1) : '')).join('、') + (exEst ? '（其中 ' + exEst + '）' : ''));
   }
   const w = s.weights;
   const wc = weightAvgChange(state.days, dates);

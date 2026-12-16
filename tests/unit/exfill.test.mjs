@@ -51,3 +51,21 @@ test('要補份數的記錄：沒份數、有熱量、不是待查、AI 沒估�
   assert.deepEqual(numberRows(rows).map(r => r.no), [1, 2]);
   assert.equal(numberRows(Array.from({ length: 50 }, () => ({}))).length, MAX_ROWS);
 });
+
+import { exFromMacros, guessCat, RULE_CATS } from '../../js/exfill.js';
+test('依營養素換算份數：主食（便當）、肉、奶、水果、蔬菜、油脂；到 0.5 份', () => {
+  // 便當：碳水 90、蛋白質 30、脂肪 25 → 全穀 6、豆魚蛋肉 (30-12)/7=2.6→2.5、油脂 (25-12.9)/5=2.4→2.5
+  assert.deepEqual(exFromMacros({ p: 30, c: 90, f: 25 }, 'grain'), { grain: 6, prot: 2.5, oil: 2.5 });
+  assert.deepEqual(exFromMacros({ p: 21, c: 0, f: 15 }, 'prot'), { prot: 3 });                  // 中脂肉 3 份
+  assert.deepEqual(exFromMacros({ p: 8, c: 12, f: 8 }, 'dairy'), { dairy: 1, oil: 1 });          // 全脂奶：多的 4 克脂肪
+  assert.deepEqual(exFromMacros({ p: 8, c: 27, f: 4 }, 'dairy'), { dairy: 1, grain: 1 });        // 調味奶：多的碳水
+  assert.deepEqual(exFromMacros({ p: 0.5, c: 30, f: 0 }, 'fruit'), { fruit: 2 });
+  assert.deepEqual(exFromMacros({ p: 2, c: 10, f: 5 }, 'veg'), { veg: 2, oil: 1 });
+  assert.deepEqual(exFromMacros({ p: 6, c: 5, f: 15 }, 'oil'), { oil: 3 });
+  assert.equal(exFromMacros({ kcal: 300 }, 'grain'), null);   // 沒有營養素算不出來
+});
+test('從名稱猜類別；猜不到當主食', () => {
+  assert.deepEqual(['鮮奶 240ml', '開心果 30g', '香蕉', '燙青菜', '滷雞腿', '雞腿便當', '牛肉麵', '蛋糕', '洋芋片'].map(guessCat),
+    ['dairy', 'oil', 'fruit', 'veg', 'prot', 'grain', 'grain', 'grain', 'grain']);
+  assert.equal(RULE_CATS.length, 6);
+});

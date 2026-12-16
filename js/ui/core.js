@@ -1,5 +1,6 @@
 // 共用的小工具、狀態與儲存、照片快取、提示訊息／確認視窗、營養欄位元件、新增／刪除記錄
 // （從 js/app.js 拆出來；app.js 只負責依序啟動）
+import { RULE_CATS, exFromMacros, exText, guessCat } from '../exfill.js';
 import { EX_KEYS, EX_DEFAULT_NUTR, MEAL_KEYS, MACRO_KEYS, MACRO_META, EX_META } from '../nutrition.js';
 import { photoDB } from '../db.js';
 import { pickExtras, mergeExtras } from '../sync.js';
@@ -378,7 +379,22 @@ export function nutrFieldsHTML(prefix) {
       <div class="grid grid-cols-3 gap-1.5">
         ${EX_KEYS.map(k => `<label class="block"><span class="block text-xs text-stone-600 mb-0.5">${EX_META[k].emoji} ${EX_META[k].short}</span>${inp(prefix + '-ex-' + k, '份', 'any')}</label>`).join('')}
       </div>
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <select id="${prefix}-excat" class="field text-base flex-1 min-w-0" aria-label="這是什麼類的食物">${RULE_CATS.map(c => `<option value="${c.key}">${c.icon} ${c.label}</option>`).join('')}</select>
+        <button type="button" data-ex-rule="${prefix}" class="btn-secondary text-base">📐 依營養素估份數</button>
+      </div>
     </div>`;
+}
+// 依營養素估份數（不用 AI）：選的類別＋上面的蛋白質、碳水、脂肪 → 六大類份數
+export function fillExByRule(prefix) {
+  // 類別沒自己選過：照名稱猜（便當、飯麵算主食；雞腿、豆腐算肉魚蛋豆…）
+  const sel = $(prefix + '-excat');
+  if (!sel.dataset.touched) sel.value = guessCat($(prefix === 'add' ? 'foodNameInput' : 'editLogNameInput').value);
+  const n = readNutrFields(prefix);
+  const ex = exFromMacros(n, $(prefix + '-excat').value);
+  if (!ex) { showError('先填蛋白質、碳水、脂肪，才能估份數'); return; }
+  EX_KEYS.forEach(k => { $(prefix + '-ex-' + k).value = ex[k] || ''; });
+  showToast('已依營養素估六大類份數：' + exText(ex) + '（可以再改）');
 }
 export function readNutrFields(prefix) {
   const o = {};
@@ -458,6 +474,11 @@ export function setPersistTimer(v) { persistTimer = v; return v; }
 
 // 綁定事件、填入固定的畫面內容（app.js 啟動時依序呼叫）
 export function setup() {
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ex-rule]');
+    if (b) fillExByRule(b.getAttribute('data-ex-rule'));
+  });
+  document.addEventListener('change', (e) => { if (e.target.id && /-excat$/.test(e.target.id)) e.target.dataset.touched = '1'; });
   // 拍照／選照片按鈕：data-pick＝input 的 id，data-pick-mode＝camera｜library
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-pick]');

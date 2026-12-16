@@ -629,7 +629,7 @@
   <div id="scr-exfill" class="screen hidden" role="dialog" aria-label="用 AI 補六大類份數">
     <div class="scr-head"><button type="button" data-back class="scr-back">‹ 返回</button><h2>🤖 用 AI 補六大類份數</h2></div>
     <div class="scr-body">
-      <p class="text-base text-stone-600 leading-relaxed">營養標示、自己輸入的常常沒有六大類份數，營養師的報告就看不到。讓 AI 依國健署「食物代換表」估，你看過、勾選才會寫進去（會標「AI 估」）。</p>
+      <p class="text-base text-stone-600 leading-relaxed">營養標示、自己輸入的常常沒有六大類份數，營養師的報告就看不到。讓 AI 依國健署「食物代換表」估，或不用 AI、依蛋白質、碳水、脂肪換算；你看過、勾選才會寫進去（會標「估」）。</p>
       <div class="grid grid-cols-2 gap-2">
         <button type="button" data-exfill-src="log" class="toggle-btn">最近 30 天的記錄</button>
         <button type="button" data-exfill-src="mine" class="toggle-btn">我的食物</button>
@@ -648,6 +648,7 @@
     </div>
     <div class="scr-foot">
       <button type="button" id="exfillGoBtn" class="btn-primary btn-xl w-full">請 AI 估</button>
+      <button type="button" id="exfillRuleBtn" class="btn-secondary w-full mt-2">📐 不用 AI：依營養素換算</button>
       <button type="button" id="exfillApplyBtn" class="hidden btn-primary btn-xl w-full">套用勾選的</button>
     </div>
   </div>
